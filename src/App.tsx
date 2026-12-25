@@ -9,7 +9,7 @@ import { PermissionSwitch } from "./Permission";
 
 const TEXT = {
     nano: "Write data of any size to an account your program reads. Close it and the deposit comes back.",
-    sigma: "Your own copy of the program, with your key compiled in. Your program trusts the data by who owns it.",
+    sigma: "Your own copy of the program, with your key compiled in. Only you can write to its buffers.",
 };
 
 /** The landing page: one claim, one sentence, three numbers, two buttons, and the logo. */
