@@ -117,7 +117,9 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
 
     return (
         <div className="sigma">
-            <div className="deploy">
+            <ol className="steps steps-open" aria-label="Your program" style={{ counterReset: "step 2" }}>
+            <li className={`step deploy ${found ? "done" : ""}`}>
+                <h3>Your program</h3>
                 {!signer ? (
                     <>
                         <p>Connect the wallet that will deploy the program and pay its deposit. You choose who can write to it next.</p>
@@ -194,19 +196,20 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                     </>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
-            </div>
+            </li>
+            </ol>
 
-            {found && canWrite && (
-                <Uploader
-                    kind="sigmabuffer"
-                    cluster={cluster}
-                    rpc={rpc}
-                    signer={signer}
-                    programAddress={found.program}
-                    onConnect={onConnect}
-                    onResult={onResult}
-                />
-            )}
+            <Uploader
+                start={3}
+                kind="sigmabuffer"
+                cluster={cluster}
+                rpc={rpc}
+                signer={signer}
+                programAddress={canWrite ? found!.program : null}
+                blocked={canWrite ? undefined : found ? "This wallet can't write to that program." : "Deploy your program first."}
+                onConnect={onConnect}
+                onResult={onResult}
+            />
         </div>
     );
 }

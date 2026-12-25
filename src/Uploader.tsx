@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction, TransactionSigner } from "@solana/kit";
 import { NanoBuffer, type WritePlan } from "@sdk";
+import { highlight } from "./Code";
 import { SigmaBuffer } from "@sdk/sigma";
 import {
     explorerUrl,
@@ -34,7 +35,9 @@ export interface UploaderProps {
     rpc: Rpc;
     signer: BatchSigner | null;
     programAddress: Address | null;
-    /** Why uploading isn't possible yet, if it isn't. */
+    /** How many steps come before these on the page. */
+    start?: number;
+    /** Why writing isn't possible yet, if it isn't. */
     blocked?: string;
     /** Opens the wallet picker. */
     onConnect: () => void;
@@ -42,7 +45,7 @@ export interface UploaderProps {
     onResult?: (result: { address: Address; data: Uint8Array } | null) => void;
 }
 
-export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
+export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
     const header = kind === "nanobuffer" ? 32 : 0;
     const [data, setData] = useState<Uint8Array | null>(null);
     const [name, setName] = useState("");
@@ -194,7 +197,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
     return (
-        <ol className="steps" aria-label="Put data onchain">
+        <ol className="steps" aria-label="Put data onchain" style={{ counterReset: `step ${start}` }}>
             <li className={`step ${data ? "done" : ""}`}>
                 <h3>Your data</h3>
                 <div className="seg" role="tablist" aria-label="Kind of data" style={{ "--seg-index": MODES.indexOf(mode), "--seg-count": MODES.length } as React.CSSProperties}>
@@ -240,16 +243,25 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 {tooBig && <p className="error">That's over the 10 MB limit for one account. Pick something smaller.</p>}
             </li>
 
-            <li className={`step ${phase === "done" || phase === "closing" || phase === "closed" ? "done" : ""}`}>
-                <h3>Put it onchain</h3>
-                {data && !tooBig && !started && (
-                    <p className="summary">
-                        {plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}. You put down{" "}
-                        <b>{rent === null ? "a deposit" : `${sol(rent)}`}</b>, and get it back when you close the buffer.
-                        {fees > 0n && <> Fees are about {sol(fees)}.</>}
-                        {signer && version !== 1 && <> Your wallet can't sign the newer, larger transactions, so this takes more of them.</>}
-                    </p>
+            <li className={`step ${data && !tooBig && preview ? "done" : ""}`}>
+                <h3>Review</h3>
+                {data && !tooBig ? (
+                    <dl className="review">
+                        <dt>Program</dt><dd>{kind}</dd>
+                        <dt>Buffer</dt><dd>{preview ? <code>{preview.address}</code> : "known once a wallet is connected"}</dd>
+                        <dt>Data</dt><dd>{fmtBytes(data.length)}</dd>
+                        <dt>Sent as</dt><dd>{plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}</dd>
+                        <dt>Deposit</dt><dd>{rent === null ? "shown once a wallet is connected" : <><b>{sol(rent)}</b>, back when you close the buffer</>}</dd>
+                        {fees > 0n && <><dt>Fees</dt><dd>about {sol(fees)}</dd></>}
+                    </dl>
+                ) : (
+                    <p className="hint">What will be sent, and what it costs, shows here.</p>
                 )}
+                {data && signer && version !== 1 && <p className="hint">Your wallet can't sign the newer, larger transactions, so this takes more of them.</p>}
+            </li>
+
+            <li className={`step ${phase === "done" || phase === "closing" || phase === "closed" ? "done" : ""}`}>
+                <h3>Write</h3>
                 {started && (
                     <div className="cells" role="img" aria-label={`${landed} of ${cells.length} chunks onchain`}>
                         {display.map((c, i) => <i key={i} className={`c-${c}`} />)}
@@ -260,7 +272,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                         !signer ? (
                             <button type="button" className="btn btn-go" onClick={onConnect}>Connect wallet</button>
                         ) : (
-                            <button type="button" className="btn btn-go" onClick={upload} disabled={!canUpload}>Put it onchain</button>
+                            <button type="button" className="btn btn-go" onClick={upload} disabled={!canUpload}>Write it onchain</button>
                         )
                     )}
                     {!started && !data && <p className="hint">Add some data above first.</p>}
@@ -296,6 +308,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                             <a className="link" href={explorerUrl(cluster, "address", buffer.address)} target="_blank" rel="noreferrer">View in explorer</a>
                             {hashes && <> sha256 <code>{hashes.actual}</code></>}
                         </p>
+                        <pre className="use-code"><code>{highlight(kind === "nanobuffer" ? "let buffer = NanoBuffer::from_account_view(buffer)?;" : `let buffer = SigmaBuffer::from_account_view(buffer, &address!("${programAddress}"))?;`)}</code></pre>
                         <p>When your program is done with it, close it to get your deposit back. You can also close it later from Your buffers.</p>
                         <div className="row">
                             <button type="button" className="btn" onClick={close} disabled={phase === "closing"}>

@@ -25,8 +25,8 @@ export function Footer({ cluster }: { cluster?: Cluster }) {
         {
             title: "Use",
             links: [
-                { label: "Store with nanobuffer", href: "/#try" },
-                { label: "Deploy a sigmabuffer", href: "/?program=sigmabuffer#try" },
+                { label: "Store with nanobuffer", href: "/create/" },
+                { label: "Deploy a sigmabuffer", href: "/create/?program=sigmabuffer" },
                 { label: "How it works", href: "/#how" },
                 { label: "Which one?", href: "/#compare" },
             ],

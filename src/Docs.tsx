@@ -8,7 +8,7 @@ import { PixelIcon } from "./Pixel";
 const REPO = "https://github.com/blueshift-gg/nanobuffer";
 
 const SECTIONS = [
-    { id: "start", title: "Start here" },
+    { id: "start", title: "Quickstart" },
     { id: "choose", title: "Which program" },
     { id: "typescript", title: "In your client" },
     { id: "rust", title: "In your program" },
@@ -75,7 +75,7 @@ export function Docs() {
                 <div className="bar-right">
                     <a className="bar-link on" href="/docs/" aria-current="page">Docs</a>
                     <a className="bar-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
-                    <a className="btn btn-ink" href="/#try">Try it</a>
+                    <a className="btn btn-ink" href="/create/">Try it</a>
                 </div>
             </header>
 
@@ -96,11 +96,13 @@ export function Docs() {
                     </p>
 
                     <section id="start">
-                        <h2>Start here</h2>
+                        <h2>Quickstart</h2>
+                        <h3>1. Install</h3>
                         <Code>{`npm i @blueshift-gg/nanobuffer @solana/kit   # your client
 cargo add nanobuffer                         # your program`}</Code>
+                        <h3>2. Write from your client</h3>
                         <p>
-                            <strong>Data of any size, as input to your instruction.</strong> If the proof fits the transaction, it travels inline. If not, it is written to a buffer
+                            If the proof fits the transaction, it travels inline. If not, it is written to a buffer
                             account first, and your instruction and the buffer's close go in one transaction, so the deposit comes back.
                         </p>
                         <Code lang="ts">{`const nano = new NanoBuffer({ rpc });
@@ -110,10 +112,12 @@ await nano
         { programAddress: VERIFIER, accounts: data.accounts, data: Uint8Array.from([...hash, ...data.bytes]) },
     ])
     .send([signer]);`}</Code>
-                        <p>Your program reads it with one line either way:</p>
+                        <h3>3. Read in your program</h3>
+                        <p>One line, whether the data came inline or in a buffer:</p>
                         <Code lang="rust">{`let proof = Data::from_instruction(inline, accounts)?;`}</Code>
+                        <h3>4. Or keep it open</h3>
                         <p>
-                            <strong>Data you publish for programs to read.</strong> Without a callback the buffer stays open. With a <code>seed</code> it is one account at a fixed
+                            Without a callback the buffer stays open. With a <code>seed</code> it is one account at a fixed
                             address, and writing again sends only the chunks that changed. In your own sigmabuffer, only your key can write it.
                         </p>
                         <Code lang="ts">{`const buffer = await sigma.write(table, { seed: "table" }).send([signer]);`}</Code>
@@ -196,7 +200,7 @@ let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;`}</Code>
 
                     <section id="deploy">
                         <h2>Your own sigmabuffer</h2>
-                        <p>One transaction deploys a copy with your key compiled in. No toolchain is needed. Or deploy it from the <a className="link" href="/?program=sigmabuffer#try">homepage</a>.</p>
+                        <p>One transaction deploys a copy with your key compiled in. No toolchain is needed. Or deploy it from the <a className="link" href="/create/?program=sigmabuffer">homepage</a>.</p>
                         <Code lang="ts">{`const sigma = await SigmaBuffer.deploy({ authority: signer.address }, { rpc }).send([signer]);
 const again = new SigmaBuffer(sigma.program, { rpc });`}</Code>
                         <p>
