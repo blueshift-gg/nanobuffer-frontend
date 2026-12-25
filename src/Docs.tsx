@@ -1,3 +1,4 @@
+import { Header } from "./Header";
 import { useEffect, useState } from "react";
 import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
 import { highlight } from "./Code";
@@ -67,17 +68,9 @@ export function Docs() {
     const sigma = metrics("sigma");
     return (
         <>
-            <header className="bar">
-                <a className="mark" href="/" aria-label="nanobuffer home">
-                    <PixelIcon name="nano" size={18} />
-                    nanobuffer
-                </a>
-                <div className="bar-right">
-                    <a className="bar-link on" href="/docs/" aria-current="page">Docs</a>
-                    <a className="bar-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
-                    <a className="btn btn-ink" href="/create/">Try it</a>
-                </div>
-            </header>
+            <Header current="docs">
+                <a className="btn btn-ink" href="/create/">Create</a>
+            </Header>
 
             <div className="docs">
                 <nav className="docs-nav" aria-label="On this page">

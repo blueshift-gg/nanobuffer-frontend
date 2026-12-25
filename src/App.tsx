@@ -1,10 +1,10 @@
+import { Header } from "./Header";
 import { useState } from "react";
 import { HowItWorks } from "./How";
 import { Compare } from "./Compare";
 import { AsciiLogo } from "./Ascii";
 import { HeroCode } from "./HeroCode";
 import { Footer } from "./Footer";
-import { PixelIcon } from "./Pixel";
 import { PermissionHeadline, PermissionSwitch } from "./Permission";
 import type { Variant } from "./Code";
 
@@ -22,17 +22,9 @@ export function App() {
     };
     return (
         <>
-            <header className="bar" id="top">
-                <a className="mark" href="./" aria-label="nanobuffer home">
-                    <PixelIcon name="nano" size={18} />
-                    nanobuffer
-                </a>
-                <div className="bar-right">
-                    <a className="bar-link" href="/docs/">Docs</a>
-                    <a className="bar-link" href="https://github.com/blueshift-gg/nanobuffer" target="_blank" rel="noopener">GitHub</a>
-                    <a className="btn btn-ink" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Try it</a>
-                </div>
-            </header>
+            <Header>
+                <a className="btn btn-ink" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Create</a>
+            </Header>
 
             <main className={`page-${variant}`}>
                 <section className="hero">

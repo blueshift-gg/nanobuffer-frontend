@@ -1,3 +1,4 @@
+import { Header } from "./Header";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createSolanaRpc, type Address } from "@solana/kit";
 import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
@@ -8,11 +9,9 @@ import { WalletControl } from "./wallet";
 import { Buffers } from "./Buffers";
 import { Card } from "./Card";
 import { Footer } from "./Footer";
-import { PixelIcon } from "./Pixel";
 import { PermissionSwitch } from "./Permission";
 import type { Variant } from "./Code";
 
-const REPO = "https://github.com/blueshift-gg/nanobuffer";
 
 const query = () => new URLSearchParams(location.search);
 const initialCluster = (): ClusterId => {
@@ -67,17 +66,9 @@ export function Create() {
 
     return (
         <>
-            <header className="bar" id="top">
-                <a className="mark" href="/" aria-label="nanobuffer home">
-                    <PixelIcon name="nano" size={18} />
-                    nanobuffer
-                </a>
-                <div className="bar-right">
-                    <a className="bar-link" href="/docs/">Docs</a>
-                    <a className="bar-link" href={REPO} target="_blank" rel="noopener">GitHub</a>
-                    <WalletControl cluster={cluster} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
-                </div>
-            </header>
+            <Header>
+                <WalletControl cluster={cluster} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
+            </Header>
 
             <main className={`create page-${variant}`}>
                 <header className="create-head">
