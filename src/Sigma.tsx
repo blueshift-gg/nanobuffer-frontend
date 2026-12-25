@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { address, isAddress, type Address } from "@solana/kit";
-import { getSigmaBufferDeployment, LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption, SigmaBuffer, type BufferPlannerOptions } from "@sdk";
+import { getProgramDataAddress } from "@sdk/loader";
+import { SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
 import { errorMessage, explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { Card } from "./Card";
 import { Uploader, type UploaderProps } from "./Uploader";
 import { short } from "./wallet";
 
@@ -21,6 +23,7 @@ function remembered(cluster: Cluster, wallet: string): Address | null {
 }
 
 interface SigmaProps {
+    side: HTMLElement | null;
     cluster: Cluster;
     rpc: Rpc;
     signer: BatchSigner | null;
@@ -32,7 +35,7 @@ interface SigmaProps {
 
 type Found = { program: Address; info: SigmaProgramInfo | null };
 
-export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResult }: SigmaProps) {
+export function SigmaPanel({ cluster, rpc, signer, side, onConnect, onProgram, onResult }: SigmaProps) {
     const [found, setFoundState] = useState<Found | null>(null);
     const wallet = signer?.address ?? null;
     const canWrite = !!found && !!wallet && found.info?.writer === wallet;
@@ -64,8 +67,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
         return () => { live = false; };
     }, [cluster, rpc, wallet]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Rent is a fixed formula (the SDK's rentExemption), so no RPC calls for it.
-    const cost = rentExemption(LOADER_PROGRAM_SIZE) + rentExemption(LOADER_PROGRAMDATA_HEADER + PROGRAM_SIZE) + 5_000n; // one transaction, one signature
+    const cost = SIGMABUFFER_DEPOSIT + 5_000n; // one transaction, one signature
 
     const writerAddress = writer.trim();
     const writerOk = isAddress(writerAddress) && writerAddress !== ZERO_ADDRESS;
@@ -86,20 +88,15 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             setDeploying("Building your program…");
             // The program and the loader's scratch buffer live at addresses derived from
             // your wallet, so your wallet is the transaction's only signer.
-            const d = await getSigmaBufferDeployment({
-                authority: address(writerAddress),
-                deployer: { address: signer.address } as Parameters<typeof getSigmaBufferDeployment>[0]["deployer"],
-                rent: rentExemption,
-                immutable,
-            });
+            const d = await SigmaBuffer.deploy({ authority: address(writerAddress), immutable }, {}).instructions([signer.address]);
             const { value: balance } = await rpc.getBalance(signer.address, { commitment: "confirmed" }).send();
             if (balance < cost) throw new Error(`Deploying needs about ${sol(cost)}, and this wallet has ${sol(balance)} on ${cluster.name}.`);
             setDeploying("Approve the deploy in your wallet.");
-            const signed = await signBatch(rpc, signer, d.transactions, []);
+            const signed = await signBatch(rpc, signer, [d.instructions], []);
             setDeploying("Deploying it…");
             for (const tx of signed.transactions) await land(rpc, tx, signed.lastValidBlockHeight, "deploy");
             setDeploying("");
-            keep({ program: d.programAddress, info: { programData: d.programDataAddress, writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
+            keep({ program: d.program, info: { programData: await getProgramDataAddress(d.program), writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
         } catch (e) {
             setError(errorMessage(e, "You declined in your wallet. Nothing was deployed."));
             setDeploying("");
@@ -119,16 +116,12 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
         setPasting(false);
     }
 
-    const makePlanner = useCallback(
-        (data: Uint8Array, opts: BufferPlannerOptions) => new SigmaBuffer(data, { ...opts, programAddress: found!.program }),
-        [found],
-    );
-
     const foundWriter = found?.info?.writer ?? null;
 
     return (
-        <div className="sigma">
-            <div className="deploy">
+        <>
+            <Card title="Your program" text="Your copy of sigmabuffer, with the writer's key compiled in." badge={found ? "Deployed" : deploying ? "Deploying" : "Pending"} state={found ? "ok" : deploying ? "busy" : undefined}>
+                <div className="deploy">
                 {!signer ? (
                     <>
                         <p>Connect the wallet that will deploy the program and pay its deposit. You choose who can write to it next.</p>
@@ -145,7 +138,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                         </div>
                         {foundWriter && !canWrite && (
                             <p className="note">
-                                Only <code>{short(foundWriter)}</code> can write to it, so uploads come from code that holds that key, not from this wallet. See{" "}
+                                Only <code>{short(foundWriter)}</code> can write to it, so writes come from code that holds that key, not from this wallet. See{" "}
                                 <a className="link" href="/docs/#sigmabuffer">the docs</a>.
                             </p>
                         )}
@@ -205,21 +198,20 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                     </>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
-            </div>
+                </div>
+            </Card>
 
-            {found && canWrite && (
-                <Uploader
-                    kind="sigmabuffer"
-                    cluster={cluster}
-                    rpc={rpc}
-                    signer={signer}
-                    programAddress={found.program}
-                    header={0}
-                    makePlanner={makePlanner}
-                    onConnect={onConnect}
-                    onResult={onResult}
-                />
-            )}
-        </div>
+            <Uploader
+                kind="sigmabuffer"
+                cluster={cluster}
+                rpc={rpc}
+                signer={signer}
+                programAddress={canWrite ? found!.program : null}
+                blocked={canWrite ? undefined : found ? "This wallet can't write to that program." : "Deploy your program first."}
+                side={side}
+                onConnect={onConnect}
+                onResult={onResult}
+            />
+        </>
     );
 }

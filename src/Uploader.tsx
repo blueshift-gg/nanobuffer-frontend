@@ -1,25 +1,28 @@
+import { fmtBytes } from "./solana";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Address, Transaction } from "@solana/kit";
-import { MAX_ACCOUNT_SIZE, getBufferAddress, randomSeed, rentExemption, sha256, toHex, type BufferPlanner, type BufferPlannerOptions, type TransactionPlan } from "@sdk";
+import { createPortal } from "react-dom";
+import type { Address, Transaction, TransactionSigner } from "@solana/kit";
+import { NanoBuffer, type WritePlan } from "@sdk";
+import { Card } from "./Card";
+import { highlight } from "./Code";
+import { SigmaBuffer } from "@sdk/sigma";
 import {
     errorMessage,
-    land,
-    REBROADCAST_MS,
     explorerUrl,
     getAccountBytes,
     bestVersion,
-    sendRaw,
-    signBatch,
-    sleep,
+    sha256,
     sol,
+    toHex,
     type BatchSigner,
     type Cluster,
     type ErrorContext,
     type Rpc,
-    type SignedBatch,
 } from "./solana";
 
-type Planner = BufferPlanner & { close(): TransactionPlan };
+type Planner = WritePlan & { address: Address };
+/** Largest account the runtime allows. */
+const MAX_ACCOUNT_SIZE = 10 * 1024 * 1024;
 type CellState = "todo" | "sent" | "landed" | "failed";
 type Phase = "empty" | "ready" | "signing" | "creating" | "writing" | "verifying" | "missing" | "done" | "closing" | "closed";
 
@@ -29,8 +32,6 @@ const MODES = ["text", "file"] as const;
 const BATCH = 150;
 /** Transactions in flight at once (public RPCs rate-limit bursts). */
 const IN_FLIGHT = 8;
-/** Priority fee in micro-lamports per CU: on mainnet only, where blocks fill up. */
-const priorityFor = (cluster: Cluster) => (cluster.id === "mainnet" ? 200_000n : undefined);
 
 export interface UploaderProps {
     kind: ErrorContext & ("nanobuffer" | "sigmabuffer");
@@ -38,17 +39,18 @@ export interface UploaderProps {
     rpc: Rpc;
     signer: BatchSigner | null;
     programAddress: Address | null;
-    /** Why uploading isn't possible yet, if it isn't. */
+    /** Why writing isn't possible yet, if it isn't. */
     blocked?: string;
-    header: number;
-    makePlanner: (data: Uint8Array, opts: BufferPlannerOptions) => Planner;
+    /** Where the review and the write button go: the column beside the form. */
+    side: HTMLElement | null;
     /** Opens the wallet picker. */
     onConnect: () => void;
     /** A buffer was created, filled and checked (with its data), or closed (null). */
     onResult?: (result: { address: Address; data: Uint8Array } | null) => void;
 }
 
-export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, header, makePlanner, onConnect, onResult }: UploaderProps) {
+export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, side, onConnect, onResult }: UploaderProps) {
+    const header = kind === "nanobuffer" ? 32 : 0;
     const [data, setData] = useState<Uint8Array | null>(null);
     const [name, setName] = useState("");
     const [mode, setMode] = useState<"text" | "file">("text");
@@ -56,30 +58,41 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const [phase, setPhase] = useState<Phase>("empty");
     const [cells, setCells] = useState<CellState[]>([]);
     const [error, setError] = useState("");
-    const priority = priorityFor(cluster);
     const [buffer, setBuffer] = useState<{ address: Address } | null>(null);
-    const seedMemo = useRef("");
     const [missing, setMissing] = useState(0);
-    const [hashes, setHashes] = useState<{ expected: string; actual: string } | null>(null);
     const [dragging, setDragging] = useState(false);
     const plannerRef = useRef<Planner | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const version = signer ? bestVersion(signer) : 1;
     const busy = phase === "signing" || phase === "creating" || phase === "writing" || phase === "verifying" || phase === "closing";
 
-    // A planner with a placeholder buffer, just for counting transactions and sizing the strip.
-    const preview = useMemo(() => {
-        if (!data || !signer || !programAddress) return null;
-        try {
-            return makePlanner(data, { buffer: signer.address, seed: randomSeed(), authority: signer.address, version, microLamportsPerComputeUnit: priority });
-        } catch {
-            return null;
-        }
-    }, [data, signer, programAddress, priority, makePlanner, version]);
+    // The plan for this data and wallet: its buffer address, deposit and transactions.
+    const buffers = useMemo(() => {
+        if (!programAddress) return null;
+        const options = { rpc, version, concurrency: IN_FLIGHT };
+        return kind === "nanobuffer" ? new NanoBuffer(options) : new SigmaBuffer(programAddress, options);
+    }, [rpc, kind, programAddress, version]);
+    const [preview, setPreview] = useState<Planner | null>(null);
+    // The hash a program would check the buffer against.
+    const [digest, setDigest] = useState("");
+    useEffect(() => {
+        setDigest("");
+        if (!data) return;
+        let live = true;
+        sha256(data).then((h) => live && setDigest(toHex(h)));
+        return () => { live = false; };
+    }, [data]);
+    useEffect(() => {
+        setPreview(null);
+        if (!data || !buffers || !signer) return;
+        let live = true;
+        buffers.write(data).transactions([signer.address]).then((p) => live && setPreview(p as Planner), () => {});
+        return () => { live = false; };
+    }, [data, buffers, signer?.address]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const shardCount = preview?.shards.length ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
+    const shardCount = preview?.chunks ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
     const tooBig = data ? data.length + header > MAX_ACCOUNT_SIZE : false;
-    const rent = data ? rentExemption(data.length + header) : null;
+    const rent = preview?.deposit ?? null;
 
     useEffect(() => {
         if (!data || busy || phase === "done" || phase === "closed") return;
@@ -114,167 +127,62 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
         else clear();
     }, [mode, text, editable]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const fees = preview ? BigInt(preview.shards.length + 1) * 5000n : 0n;
-    const mark = (indices: number[], state: CellState) =>
-        setCells((prev) => {
-            const next = prev.slice();
-            for (const i of indices) next[i] = state;
-            return next;
-        });
-
-    /** Times the still-missing chunks get re-signed after their blockhash expires. */
-    const RESIGN_ROUNDS = 3;
-
-    /** Fire-and-forget broadcast, at most IN_FLIGHT requests at once. */
-    async function broadcast(txs: Transaction[]) {
-        let next = 0;
-        await Promise.all(
-            Array.from({ length: IN_FLIGHT }, async () => {
-                while (next < txs.length) {
-                    await sendRaw(rpc, txs[next++]!).catch(() => {}); // the account tells us what landed
-                }
-            }),
-        );
-    }
-
-    /**
-     * Pushes every chunk on chain without watching transaction status: sign
-     * each chunk once, broadcast them all in parallel, then read the account,
-     * find the chunks whose bytes still don't match, and rebroadcast only those.
-     * Signed transactions are reused until their blockhash expires; only then
-     * are the missing ones re-signed (one wallet approval per batch).
-     */
-    async function pushUntilComplete(planner: Planner, account: Address, presigned = new Map<number, Transaction>(), lastValid = 0n) {
-        const signed = presigned;
-        let validUntil = lastValid;
-        let resigns = 0;
-        for (;;) {
-            const onChain = await getAccountBytes(rpc, account);
-            if (!onChain) throw new Error("The buffer account isn't there any more. Start again.");
-            const missing = planner.missingShards(onChain);
-            const pending = new Set(missing);
-            setMissing(missing.length);
-            setCells(planner.shards.map((_, i) => (pending.has(i) ? (signed.has(i) ? "sent" : "todo") : "landed")));
-            if (!missing.length) return;
-
-            const height = await rpc.getBlockHeight({ commitment: "confirmed" }).send();
-            if (signed.size && height > validUntil) {
-                // Everything still signed is dead: re-sign what's missing.
-                if (resigns++ >= RESIGN_ROUNDS) {
-                    throw new Error(`${missing.length} chunk${missing.length === 1 ? "" : "s"} still didn't land after ${RESIGN_ROUNDS} retries. The network may be busy. Try again in a minute.`);
-                }
-                signed.clear();
-            }
-            const unsigned = missing.filter((i) => !signed.has(i));
-            for (let at = 0; at < unsigned.length; at += BATCH) {
-                const ids = unsigned.slice(at, at + BATCH);
+    // One signature each; the close that returns the deposit is one more.
+    const fees = preview ? BigInt(preview.chunks + 1) * 5000n : 0n;
+    /** The connected wallet as a Kit signer. The SDK hands it each batch in one call, so the wallet asks once per batch. */
+    const wallet = useMemo(() => {
+        if (!signer) return null;
+        return {
+            address: signer.address,
+            modifyAndSignTransactions: async (txs: readonly Transaction[]) => {
                 setPhase("signing");
-                const batch = await signBatch(rpc, signer!, ids.map((i) => planner.shardWrite(i)), [], version);
-                setPhase("writing");
-                batch.transactions.forEach((tx, k) => signed.set(ids[k]!, tx));
-                validUntil = batch.lastValidBlockHeight;
-                mark(ids, "sent");
-                void broadcast(batch.transactions); // don't wait: start the next batch
-            }
-            if (!unsigned.length) void broadcast(missing.map((i) => signed.get(i)!));
-            await sleep(REBROADCAST_MS);
-        }
-    }
-
-    async function verify(planner: Planner, account: Address) {
-        setPhase("verifying");
-        const onChain = await getAccountBytes(rpc, account);
-        if (!onChain) throw new Error("The buffer account isn't there. Start again.");
-        const result = await planner.verify(onChain);
-        setHashes({ expected: toHex(result.expected), actual: toHex(result.actual) });
-        if (!result.ok) {
-            setMissing(planner.missingShards(onChain).length);
-            setPhase("missing");
-            throw new Error("The buffer doesn't match your data yet.");
-        }
-        setPhase("done");
-        onResult?.({ address: account, data: data! });
-    }
-
-    async function upload() {
-        if (!data || !signer || !programAddress) return;
-        setError("");
-        setHashes(null);
-        try {
-            // Buffers live at createWithSeed addresses. The seed is remembered per
-            // wallet and data, so if an upload is interrupted (a reload, a closed
-            // tab), adding the same data again carries on in the same buffer.
-            const memo = `nanobuffer:seed:${cluster.id}:${programAddress}:${signer.address}:${toHex(await sha256(data))}`;
-            seedMemo.current = memo;
-            const opts = (seed: string, address: Address) => ({ buffer: address, seed, authority: signer.address, version, microLamportsPerComputeUnit: priority });
-            const saved = recall(memo);
-            if (saved) {
-                const address = await getBufferAddress({ authority: signer.address, seed: saved, programAddress });
-                const planner = makePlanner(data, opts(saved, address));
-                const existing = await getAccountBytes(rpc, address);
-                if (existing?.length === planner.size) {
-                    setBuffer({ address });
-                    plannerRef.current = planner;
+                try {
+                    return await signer.signAll([...txs]);
+                } finally {
                     setPhase("writing");
-                    await pushUntilComplete(planner, address);
-                    await verify(planner, address);
-                    return;
                 }
-            }
+            },
+        } as unknown as TransactionSigner;
+    }, [signer]);
 
-            const seed = randomSeed();
-            const address = await getBufferAddress({ authority: signer.address, seed, programAddress });
-            setBuffer({ address });
-            const planner = makePlanner(data, opts(seed, address));
-            plannerRef.current = planner;
-            setCells(Array(planner.shards.length).fill("todo"));
-
-            // One approval covers the create transaction and the first writes.
-            setPhase("signing");
-            const lamports = rentExemption(planner.size);
-            const first = planner.shards.slice(1, BATCH).map((_, k) => k + 1);
-            const batch = await signBatch(rpc, signer, [planner.createAccount(lamports), ...first.map((i) => planner.shardWrite(i))], [], version);
-            const [create, ...writes] = batch.transactions;
-            remember(memo, seed);
-
-            // Create: rebroadcast until the account exists.
-            setPhase("creating");
-            mark([0], "sent");
-            await land(rpc, create!, batch.lastValidBlockHeight, kind, async () => !!(await getAccountBytes(rpc, address)));
-
-            setPhase("writing");
-            const presigned = new Map(writes.map((tx, k) => [first[k]!, tx]));
-            void broadcast(writes);
-            await pushUntilComplete(planner, address, presigned, batch.lastValidBlockHeight);
-            await verify(planner, address);
-        } catch (e) {
-            fail(e);
-        }
-    }
-
-    async function resend() {
-        const planner = plannerRef.current;
-        if (!planner || !buffer) return;
+    /** Uploads, or carries on: the SDK reads the account and sends only what is missing. */
+    async function upload() {
+        if (!data || !wallet || !buffers || !preview) return;
         setError("");
         try {
-            setPhase("writing");
-            await pushUntilComplete(planner, buffer.address);
-            await verify(planner, buffer.address);
+            setBuffer({ address: preview.address });
+            plannerRef.current = preview;
+            setCells(Array(preview.chunks).fill("todo"));
+            setPhase("creating");
+            // The buffer's seed comes from the data, so the same data carries on in the same buffer after a reload.
+            await buffers
+                .write(data, {
+                    onProgress: ({ missing }) => {
+                        const pending = new Set(missing);
+                        setMissing(missing.length);
+                        setCells(Array.from({ length: preview.chunks }, (_, i) => (pending.has(i) ? "sent" : "landed")));
+                    },
+                })
+                .send([wallet]);
+            setPhase("verifying");
+            const onChain = await getAccountBytes(rpc, preview.address);
+            if (!onChain) throw new Error("The buffer account isn't there. Start again.");
+            if (toHex(await sha256(onChain.subarray(header))) !== toHex(await sha256(data))) throw new Error("The bytes onchain don't match your data. Close the buffer and start again.");
+            setPhase("done");
+            onResult?.({ address: preview.address, data });
         } catch (e) {
             fail(e);
         }
     }
+    const resend = upload;
 
     async function close() {
-        const planner = plannerRef.current;
-        if (!planner || !signer) return;
+        const plan = plannerRef.current;
+        if (!wallet || !plan || !buffers) return;
         setError("");
         try {
             setPhase("closing");
-            const signed = await signBatch(rpc, signer, [planner.close()], [], version);
-            const gone = async () => !(await getAccountBytes(rpc, buffer!.address));
-            await land(rpc, signed.transactions[0]!, signed.lastValidBlockHeight, kind, gone);
-            forget(seedMemo.current);
+            await buffers.close(plan.address).send([wallet]);
             setPhase("closed");
             onResult?.(null);
         } catch (e) {
@@ -283,7 +191,8 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     }
 
     function fail(e: unknown, back?: Phase) {
-        setError(errorMessage(e, "You declined in your wallet. Nothing more was sent."));
+        // The SDK's error says where the deposit is; its cause says why.
+        setError(errorMessage((e as Error)?.cause ?? e, "You declined in your wallet. Nothing more was sent."));
         setCells((prev) => prev.map((c) => (c === "sent" ? "failed" : c)));
         // Once the buffer exists, what landed stays: offer to resend the rest.
         setPhase(back ?? (plannerRef.current && buffer ? "missing" : "ready"));
@@ -292,16 +201,16 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
     const landed = cells.filter((c) => c === "landed").length;
     const display = groupCells(cells, MAX_CELLS);
-    const canUpload = !!data && !!signer && !!programAddress && !blocked && !tooBig && phase === "ready";
+    // The plan is recomputed when the data, wallet or program changes; writing waits for it.
+    const canUpload = !!data && !!signer && !!programAddress && !!preview && !blocked && !tooBig && phase === "ready";
     const started = phase !== "empty" && phase !== "ready";
-    const reset = () => { setData(null); setPhase("empty"); setBuffer(null); setHashes(null); setError(""); };
+    const reset = () => { setData(null); setPhase("empty"); setBuffer(null); setError(""); };
     const approvals = Math.ceil(shardCount / BATCH);
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
     return (
-        <ol className="steps" aria-label="Put data onchain">
-            <li className={`step ${data ? "done" : ""}`}>
-                <h3>Your data</h3>
+        <>
+            <Card title="Data" badge={data ? fmtBytes(data.length) : "Empty"} state={tooBig ? "no" : data ? "ok" : undefined}>
                 <div className="seg" role="tablist" aria-label="Kind of data" style={{ "--seg-index": MODES.indexOf(mode), "--seg-count": MODES.length } as React.CSSProperties}>
                     <span className="seg-thumb" aria-hidden="true" />
                     {MODES.map((m) => (
@@ -343,19 +252,38 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                     </p>
                 )}
                 {tooBig && <p className="error">That's over the 10 MB limit for one account. Pick something smaller.</p>}
-            </li>
+            </Card>
 
-            <li className={`step ${phase === "done" || phase === "closing" || phase === "closed" ? "done" : ""}`}>
-                <h3>Put it onchain</h3>
-                {data && !tooBig && !started && (
-                    <p className="summary">
-                        {plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}. You put down{" "}
-                        <b>{rent === null ? "a deposit" : `${sol(rent)}`}</b>, and get it back when you close the buffer.
-                        {fees > 0n && <> Fees are about {sol(fees)}.</>}
-                        {signer && version !== 1 && <> Your wallet can't sign the newer, larger transactions, so this takes more of them.</>}
-                    </p>
+            {side && createPortal(<>
+            <Card title="Review" text="The account this creates." badge={!data || tooBig ? "Pending" : preview ? "Ready" : "Needs a wallet"} state={data && !tooBig && preview ? "ok" : undefined}>
+                {data && !tooBig && (
+                    <div className="tiles">
+                        {[
+                            ["Address", preview?.address ?? ""],
+                            ["Owner", kind === "nanobuffer" ? "nanobuffer" : (programAddress ?? "your program, once deployed")],
+                            ["Can change or close it", signer?.address ?? ""],
+                            ["Account size", `${header + data.length} bytes${header ? `: ${header} authority + ${data.length} data` : ""}`],
+                            ["sha256 of the data", digest],
+                            ["Deposit, back on close", rent === null ? "" : sol(rent)],
+                        ].filter(([, value]) => value).map(([label, value]) => (
+                            <div className={`tile${label.startsWith("Deposit") ? " total" : ""}`} key={label}>
+                                <span>{label}</span>
+                                <b title={value}>{value}</b>
+                            </div>
+                        ))}
+                    </div>
                 )}
-                {started && (
+                {data && !tooBig && preview && <p className="hint small">{plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}, about {sol(fees)} in fees.</p>}
+                {data && signer && version !== 1 && <p className="hint">Your wallet can't sign the newer, larger transactions, so this takes more of them.</p>}
+            </Card>
+
+            <Card
+                title={phase === "done" || phase === "closing" ? "Written" : phase === "closed" ? "Closed" : "Write"}
+                text={phase === "done" || phase === "closing" ? `${fmtBytes(data!.length)} onchain, checked byte for byte.` : phase === "closed" ? "The deposit is back in your wallet." : undefined}
+                badge={phase === "done" || phase === "closing" || phase === "closed" ? "Success" : busy ? "Working" : phase === "missing" ? "Incomplete" : canUpload ? "Ready" : "Pending"}
+                state={phase === "done" || phase === "closing" || phase === "closed" ? "ok" : busy ? "busy" : phase === "missing" ? "no" : undefined}
+            >
+                {(busy || phase === "missing") && (
                     <div className="cells" role="img" aria-label={`${landed} of ${cells.length} chunks onchain`}>
                         {display.map((c, i) => <i key={i} className={`c-${c}`} />)}
                     </div>
@@ -365,7 +293,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                         !signer ? (
                             <button type="button" className="btn btn-go" onClick={onConnect}>Connect wallet</button>
                         ) : (
-                            <button type="button" className="btn btn-go" onClick={upload} disabled={!canUpload}>Put it onchain</button>
+                            <button type="button" className="btn btn-go" onClick={upload} disabled={!canUpload}>Write it onchain</button>
                         )
                     )}
                     {!started && !data && <p className="hint">Add some data above first.</p>}
@@ -380,61 +308,29 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                             <button type="button" className="btn btn-go" onClick={resend}>Send the rest</button>
                         </>
                     )}
-                    {(phase === "done" || phase === "closing") && (
-                        <p className="status ok">All {fmtBytes(data!.length)} are onchain and match your data.</p>
-                    )}
-                    {phase === "closed" && <p className="status ok">Closed. Your deposit is back in your wallet.</p>}
                     {error && <p className="error" role="alert">{error}</p>}
                 </div>
-            </li>
-
-            <li className="step">
-                <h3>Use it in your program</h3>
-                {(phase === "done" || phase === "closing") && buffer ? (
+                {(phase === "done" || phase === "closing") && buffer && (
                     <div className="use">
-                        <p>Pass this address to your program as an account.</p>
                         <div className="address">
                             <code>{buffer.address}</code>
                             <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(buffer.address)}>Copy</button>
                         </div>
-                        <p className="hint small">
-                            <a className="link" href={explorerUrl(cluster, "address", buffer.address)} target="_blank" rel="noreferrer">View in explorer</a>
-                            {hashes && <> sha256 <code>{hashes.actual}</code></>}
-                        </p>
-                        <p>When your program is done with it, close it to get your deposit back. You can also close it later from Your buffers.</p>
+                        <pre className="use-code"><code>{highlight(kind === "nanobuffer" ? "let buffer = NanoBuffer::from_account_view(buffer)?;" : `let buffer = SigmaBuffer::from_account_view(\n    buffer,\n    &address!("${programAddress}"),\n)?;`)}</code></pre>
                         <div className="row">
                             <button type="button" className="btn" onClick={close} disabled={phase === "closing"}>
-                                {phase === "closing" ? "Closing…" : `Close and get ${rent ? sol(rent) : "your deposit"} back`}
+                                {phase === "closing" ? "Closing…" : `Close and get ${rent ? sol(rent) : "the deposit"} back`}
                             </button>
-                            <button type="button" className="link" onClick={reset} disabled={phase === "closing"}>Store something else</button>
+                            <a className="btn" href={explorerUrl(cluster, "address", buffer.address)} target="_blank" rel="noreferrer">Explorer</a>
+                            <button type="button" className="btn" onClick={reset} disabled={phase === "closing"}>Create another</button>
                         </div>
                     </div>
-                ) : phase === "closed" ? (
-                    <div className="row"><button type="button" className="btn" onClick={reset}>Store something else</button></div>
-                ) : (
-                    <p className="hint">You'll get the buffer's address here, to pass to your program.</p>
                 )}
-            </li>
-        </ol>
+                {phase === "closed" && <div className="row"><button type="button" className="btn" onClick={reset}>Create another</button></div>}
+            </Card>
+            </>, side)}
+        </>
     );
-}
-
-function recall(key: string): string | null {
-    try {
-        return localStorage.getItem(key);
-    } catch {
-        return null;
-    }
-}
-function remember(key: string, seed: string) {
-    try {
-        localStorage.setItem(key, seed);
-    } catch {}
-}
-function forget(key: string) {
-    try {
-        localStorage.removeItem(key);
-    } catch {}
 }
 
 function groupCells(cells: CellState[], max: number): CellState[] {
@@ -447,10 +343,3 @@ function groupCells(cells: CellState[], max: number): CellState[] {
     }
     return out;
 }
-
-export function fmtBytes(n: number): string {
-    if (n < 1024) return `${n} bytes`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
-    return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
-

@@ -95,12 +95,10 @@ export function AsciiLogo({ face }: { face: Variant }) {
             const ll = Math.hypot(...light);
             light[0] /= ll; light[1] /= ll; light[2] /= ll;
 
-            // The logo sits on the right on wide screens, centred on narrow ones.
             const { width, height } = el.getBoundingClientRect();
-            const wide = width > 760;
-            const size = Math.min(height * 0.95, wide ? width * 0.48 : width * 0.95);
+            const size = Math.min(height * 0.9, width * 0.9);
             const unit = size / 6.5;
-            const centreX = wide ? width * 0.72 : width / 2;
+            const centreX = width / 2;
             const centreY = height / 2;
 
             ctx.clearRect(0, 0, width, height);

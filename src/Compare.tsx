@@ -1,44 +1,32 @@
-import { LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption } from "@sdk";
+import { SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { metrics } from "./Metrics";
 import { PixelIcon } from "./Pixel";
 import { sol } from "./solana";
 import type { Variant } from "./Code";
 
+const ROWS = ["Who can write", "Program", "Account holds", "Your program checks", "Setup", "Program size", "Per write"];
+
 /** nanobuffer and sigmabuffer side by side: the facts that decide between them. */
-export function Compare({ variant }: { variant: Variant }) {
+export function Compare({ variant, onPick }: { variant: Variant; onPick: (v: Variant) => void }) {
     const nano = metrics("nano");
     const sigma = metrics("sigma");
-    const deploy = rentExemption(LOADER_PROGRAM_SIZE) + rentExemption(LOADER_PROGRAMDATA_HEADER + sigma.bytes);
-    const rows: [string, React.ReactNode, React.ReactNode][] = [
-        ["Access", "Permissionless: any wallet makes buffers it alone can write", "Permissioned: only your key can write"],
-        ["Program", "One shared program", "Your own, deployed from this page"],
-        ["Buffer", "32-byte authority, then your data", "Just your data"],
-        ["Your program checks", "The authority", "That your program owns it"],
-        ["Setup", "None", `One deploy, about ${sol(deploy)}, mostly a deposit`],
-        ["Program size", `${nano.bytes} bytes`, `${sigma.bytes} bytes`],
-        ["Per write", nano.units, sigma.units],
-        ["Packages", <><code>@blueshift-gg/nanobuffer</code><br /><code>nanobuffer</code></>, <><code>@blueshift-gg/sigmabuffer</code><br /><code>sigmabuffer</code></>],
+    const cards: [Variant, string, string, string[]][] = [
+        ["nano", "nanobuffer", "Shared. Nothing to deploy.", ["Any wallet, its own buffers", "One shared program", "32-byte authority + data", "The bytes", "None", `${nano.bytes} bytes`, nano.units]],
+        ["sigma", "sigmabuffer", "Yours. One key writes.", ["One key, compiled in", "Your own copy", "Just your data", "The account's owner", `One deploy, ${sol(SIGMABUFFER_DEPOSIT)}`, `${sigma.bytes} bytes`, sigma.units]],
     ];
     return (
-        <div className="compare-wrap">
-            <table className={`compare pick-${variant}`}>
-                <thead>
-                    <tr>
-                        <td />
-                        <th scope="col" className="c-nano"><PixelIcon name="nano" size={16} /> nanobuffer</th>
-                        <th scope="col" className="c-sigma"><PixelIcon name="sigma" size={16} /> sigmabuffer</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(([label, a, b]) => (
-                        <tr key={label}>
-                            <th scope="row">{label}</th>
-                            <td className="c-nano">{a}</td>
-                            <td className="c-sigma">{b}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+        <div className="compare">
+            {cards.map(([v, name, line, values]) => (
+                <button key={v} type="button" className={`compare-card page-${v}${v === variant ? " on" : ""}`} aria-pressed={v === variant} onClick={() => onPick(v)}>
+                    <span className="compare-name"><PixelIcon name={v} size={18} /> {name}</span>
+                    <span className="compare-line">{line}</span>
+                    <dl>
+                        {ROWS.map((label, i) => (
+                            <div key={label}><dt>{label}</dt><dd>{values[i]}</dd></div>
+                        ))}
+                    </dl>
+                </button>
+            ))}
         </div>
     );
 }

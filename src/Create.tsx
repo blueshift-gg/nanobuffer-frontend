@@ -1,0 +1,115 @@
+import { Header } from "./Header";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createSolanaRpc, type Address } from "@solana/kit";
+import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
+import { CLUSTERS, isExecutable, type BatchSigner, type ClusterId } from "./solana";
+import { SigmaPanel } from "./Sigma";
+import { Uploader } from "./Uploader";
+import { WalletControl } from "./wallet";
+import { Buffers } from "./Buffers";
+import { Card } from "./Card";
+import { Footer } from "./Footer";
+import { PermissionExplain, PermissionSwitch } from "./Permission";
+import type { Variant } from "./Code";
+
+
+const query = () => new URLSearchParams(location.search);
+const initialCluster = (): ClusterId => {
+    const q = query().get("cluster");
+    if (q === "mainnet" || q === "devnet" || q === "localnet") return q;
+    return location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "localnet" : "devnet";
+};
+const remember = (name: string, value: string | null) => {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+    history.replaceState(null, "", url);
+};
+
+/** One flow, top to bottom, a card per stage: program, data, review, write. */
+export function Create() {
+    const [variant, setVariant] = useState<Variant>(() => (query().get("program") === "sigmabuffer" ? "sigma" : "nano"));
+    const [clusterId, setClusterId] = useState<ClusterId>(initialCluster);
+    const [signer, setSigner] = useState<BatchSigner | null>(null);
+    const [picking, setPicking] = useState(false);
+    const [nanoLive, setNanoLive] = useState<boolean | null>(null);
+    const [sigmaProgram, setSigmaProgram] = useState<Address | null>(null);
+    const [refresh, setRefresh] = useState(0);
+    const [side, setSide] = useState<HTMLElement | null>(null);
+    const cluster = CLUSTERS[clusterId];
+    const rpc = useMemo(() => createSolanaRpc(cluster.url), [cluster]);
+
+    useEffect(() => {
+        setNanoLive(null);
+        let live = true;
+        isExecutable(rpc, NANOBUFFER_PROGRAM_ADDRESS)
+            .then((ok) => live && setNanoLive(ok))
+            .catch(() => live && setNanoLive(false));
+        return () => { live = false; };
+    }, [rpc]);
+
+    const pick = (v: Variant) => {
+        setVariant(v);
+        remember("program", v === "sigma" ? "sigmabuffer" : null);
+    };
+    const changeCluster = (id: ClusterId) => {
+        setClusterId(id);
+        setSigner((s) => (s?.label === "Throwaway wallet" ? null : s));
+        remember("cluster", id);
+    };
+    const onSigner = useCallback((s: BatchSigner | null) => setSigner(s), []);
+    const connect = useCallback(() => setPicking(true), []);
+    const onResult = useCallback(() => setRefresh((n) => n + 1), []);
+
+    const nano = variant === "nano";
+    // Said only when it matters: the shared program isn't on this network.
+    const missing = nano && nanoLive === false;
+
+    return (
+        <>
+            <Header variant={variant} current="create">
+                <WalletControl cluster={cluster} onCluster={changeCluster} notice={missing ? `nanobuffer isn't on ${cluster.name} yet. Pick another network, or use sigmabuffer, which you deploy yourself.` : undefined} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
+            </Header>
+
+            <main className={`create page-${variant}`}>
+                <header className="create-head">
+                    <h1>Create a buffer</h1>
+                    <p className="lede">An account your program reads. Close it to get the deposit back.</p>
+                </header>
+
+                <div className="create-grid">
+                <div className="create-main">
+
+                <Card title="Program" badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
+                    <PermissionSwitch variant={variant} onChange={pick} />
+                    <PermissionExplain variant={variant} />
+                </Card>
+
+                {nano ? (
+                    <Uploader
+                        kind="nanobuffer"
+                        cluster={cluster}
+                        rpc={rpc}
+                        signer={signer}
+                        programAddress={NANOBUFFER_PROGRAM_ADDRESS}
+                        side={side}
+                        blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network from the wallet button.` : undefined}
+                        onConnect={connect}
+                        onResult={onResult}
+                    />
+                ) : (
+                    <SigmaPanel cluster={cluster} rpc={rpc} signer={signer} side={side} onConnect={connect} onProgram={setSigmaProgram} onResult={onResult} />
+                )}
+                </div>
+                <aside className="create-side" ref={setSide} aria-label="Review and write" />
+                </div>
+
+                {(nano ? nanoLive !== false : !!sigmaProgram) && (
+                    <Buffers variant={variant} cluster={cluster} rpc={rpc} signer={signer} program={nano ? NANOBUFFER_PROGRAM_ADDRESS : sigmaProgram} refresh={refresh} />
+                )}
+            </main>
+
+            <Footer cluster={cluster} />
+        </>
+    );
+}
