@@ -24,10 +24,9 @@ export function App() {
                 <div className="pick"><PermissionSwitch variant={variant} onChange={setVariant} /></div>
                 <section className="landing">
                 <div className="pitch">
-                    <h1 aria-label={`Efficient ${open ? "permissionless" : "permissioned"} data buffers.`}>
-                        <span aria-hidden="true">Efficient</span>{" "}
+                    <h1 aria-label={`${open ? "Permissionless" : "Permissioned"} data buffers.`}>
                         <span aria-hidden="true">
-                            permission
+                            Permission
                             <em className="perm-suffix">
                                 <span className={open ? "on" : ""}>less</span>
                                 <span className={open ? "" : "on"}>ed</span>
