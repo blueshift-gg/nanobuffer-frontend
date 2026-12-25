@@ -1,0 +1,20 @@
+// nanobuffer website: static files only (Vite builds them into dist/), served
+// by Cloudflare Workers static assets. Link this repo in Workers Builds and it
+// builds and deploys on every push to master; `name` must match the Worker's
+// name in Cloudflare.
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "nanobuffer",
+    "compatibility_date": "2026-12-01",
+    // Runs before every `wrangler deploy`, including the one Workers Builds runs.
+    "build": { "command": "yarn build" },
+    "assets": {
+        "directory": "./dist",
+        // /docs/ serves docs/index.html; unknown paths get a plain 404.
+        "html_handling": "auto-trailing-slash",
+        "not_found_handling": "404-page"
+    },
+    // Cloudflare creates the DNS record and certificate on deploy (blueshift.gg
+    // must be a zone on the same account). Change or remove to use another domain.
+    "routes": [{ "pattern": "nanobuffer.blueshift.gg", "custom_domain": true }]
+}
