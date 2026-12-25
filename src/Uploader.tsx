@@ -7,6 +7,7 @@ import { Card } from "./Card";
 import { highlight } from "./Code";
 import { SigmaBuffer } from "@sdk/sigma";
 import {
+    errorMessage,
     explorerUrl,
     getAccountBytes,
     bestVersion,
@@ -191,8 +192,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
     function fail(e: unknown, back?: Phase) {
         // The SDK's error says where the deposit is; its cause says why.
-        const message = ((e as Error)?.cause as Error)?.message ?? (e as Error)?.message ?? String(e);
-        setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing more was sent." : message);
+        setError(errorMessage((e as Error)?.cause ?? e, "You declined in your wallet. Nothing more was sent."));
         setCells((prev) => prev.map((c) => (c === "sent" ? "failed" : c)));
         // Once the buffer exists, what landed stays: offer to resend the rest.
         setPhase(back ?? (plannerRef.current && buffer ? "missing" : "ready"));

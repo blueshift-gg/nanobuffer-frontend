@@ -5,8 +5,8 @@
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "nanobuffer",
     "compatibility_date": "2026-12-01",
-    // Runs before every `wrangler deploy`.
-    "build": { "command": "yarn build" },
+    // No build step here: GitHub Actions builds dist/ with the RPC secrets first
+    // (.github/workflows/deploy.yml). Run `yarn build` before a manual deploy.
     "assets": {
         "directory": "./dist",
         // /docs/ serves docs/index.html; unknown paths get a plain 404.

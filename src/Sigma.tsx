@@ -3,7 +3,7 @@ import { address, isAddress, type Address } from "@solana/kit";
 import { getProgramDataAddress } from "@sdk/loader";
 import { SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
-import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { errorMessage, explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Card } from "./Card";
 import { Uploader, type UploaderProps } from "./Uploader";
 import { short } from "./wallet";
@@ -89,6 +89,8 @@ export function SigmaPanel({ cluster, rpc, signer, side, onConnect, onProgram, o
             // The program and the loader's scratch buffer live at addresses derived from
             // your wallet, so your wallet is the transaction's only signer.
             const d = await SigmaBuffer.deploy({ authority: address(writerAddress), immutable }, {}).instructions([signer.address]);
+            const { value: balance } = await rpc.getBalance(signer.address, { commitment: "confirmed" }).send();
+            if (balance < cost) throw new Error(`Deploying needs about ${sol(cost)}, and this wallet has ${sol(balance)} on ${cluster.name}.`);
             setDeploying("Approve the deploy in your wallet.");
             const signed = await signBatch(rpc, signer, [d.instructions], []);
             setDeploying("Deploying it…");
@@ -96,8 +98,7 @@ export function SigmaPanel({ cluster, rpc, signer, side, onConnect, onProgram, o
             setDeploying("");
             keep({ program: d.program, info: { programData: await getProgramDataAddress(d.program), writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
         } catch (e) {
-            const message = (e as Error)?.message ?? String(e);
-            setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing was deployed." : message);
+            setError(errorMessage(e, "You declined in your wallet. Nothing was deployed."));
             setDeploying("");
         }
     }
