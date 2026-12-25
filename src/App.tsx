@@ -1,27 +1,33 @@
-import { AsciiLogo } from "./Ascii";
+import { useState } from "react";
+import { AsciiStage } from "./Ascii";
 import { Compare } from "./Compare";
 import { Footer } from "./Footer";
 import { Header, programQuery, useVariant } from "./Header";
 import { HowItWorks } from "./How";
 import { Install } from "./Install";
 import { metrics } from "./Metrics";
-import { PermissionSwitch } from "./Permission";
 
 const TEXT = {
     nano: "Write data of any size to an account your program reads. Close it and the deposit comes back.",
     sigma: "Your own copy of the program, with your key compiled in. Only you can write to its buffers.",
 };
 
+const INFO = { nano: ["01", "any signer"], sigma: ["02", "single signer"] } as const;
+
 /** The landing page: one claim, one sentence, three numbers, two buttons, and the logo. */
 export function App() {
     const [variant, setVariant] = useVariant();
     const m = metrics(variant);
     const open = variant === "nano";
+    const other = open ? "sigma" : "nano";
+    // The waiting logo previews the switch while the pointer is on it. After a click the
+    // pointer is still there, so the preview waits until it has left: the click must show.
+    const [hot, setHot] = useState(false);
+    const [armed, setArmed] = useState(true);
     return (
         <>
             <Header variant={variant} />
             <main className={`page-${variant}`}>
-                <div className="pick"><PermissionSwitch variant={variant} onChange={setVariant} /></div>
                 <section className="landing">
                 <div className="pitch">
                     <h1 aria-label={`${open ? "Permissionless" : "Permissioned"} data buffers.`}>
@@ -40,7 +46,21 @@ export function App() {
                         <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
                     </div>
                 </div>
-                <div className="stage"><AsciiLogo face={variant} /></div>
+                <div className="stage">
+                    <AsciiStage front={variant} preview={armed && hot} />
+                    <p className={`deck-tag tag-front deck-${variant}`} key={variant} aria-hidden="true">
+                        <b>{INFO[variant][0]}</b> {variant}buffer <i>{INFO[variant][1]}</i>
+                    </p>
+                    <button type="button" className={`deck-switch deck-${other}${armed && hot ? " hot" : ""}`}
+                        aria-label={`Switch to ${other}buffer: ${INFO[other][1]}`}
+                        onPointerEnter={() => setHot(true)} onPointerLeave={() => { setHot(false); setArmed(true); }}
+                        onFocus={(e) => setHot(e.target.matches(":focus-visible"))} onBlur={() => { setHot(false); setArmed(true); }}
+                        onClick={() => { setVariant(other); setArmed(false); }}>
+                        <span className="deck-tag" key={other} aria-hidden="true">
+                            <b>{INFO[other][0]}</b> {other}buffer <i>{INFO[other][1]}</i><span className="deck-go">Switch <span>→</span></span>
+                        </span>
+                    </button>
+                </div>
                 </section>
 
                 <dl className="numbers">
