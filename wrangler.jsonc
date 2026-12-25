@@ -1,12 +1,11 @@
 // nanobuffer website: static files only (Vite builds them into dist/), served
-// by Cloudflare Workers static assets. Link this repo in Workers Builds and it
-// builds and deploys on every push to master; `name` must match the Worker's
-// name in Cloudflare.
+// by Cloudflare Workers static assets. GitHub Actions deploys it on every push
+// to master (.github/workflows/deploy.yml), with the RPC secrets in the build.
 {
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "nanobuffer",
     "compatibility_date": "2026-12-01",
-    // Runs before every `wrangler deploy`, including the one Workers Builds runs.
+    // Runs before every `wrangler deploy`.
     "build": { "command": "yarn build" },
     "assets": {
         "directory": "./dist",
