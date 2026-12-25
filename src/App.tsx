@@ -43,28 +43,10 @@ export function App() {
                         <PermissionSwitch variant={variant} onChange={setVariant} />
                         <Stats variant={variant} />
                         <HeroCode />
-                    </div>
-                </section>
-
-                <section className="section" id="try" aria-labelledby="try-title">
-                    <header className="rail">
-                        <h2 id="try-title">Try it</h2>
-                        <p className="lede">
-                            {variant === "nano"
-                                ? "Write something with the shared program, from your wallet. You get the deposit back when you close it."
-                                : "Deploy your own program, then write with it. Only your key will ever be able to write."}
-                        </p>
-                    </header>
-                    <div className="section-body">
-                        <a className="try" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>
-                            <ol>
-                                {variant === "sigma" && <li>Deploy your copy</li>}
-                                <li>Give it data</li>
-                                <li>Review what will be sent</li>
-                                <li>Write, and use it in your program</li>
-                            </ol>
-                            <span className="btn btn-go">Try {variant === "nano" ? "nanobuffer" : "sigmabuffer"}</span>
-                        </a>
+                        <div className="hero-cta">
+                            <a className="btn btn-go" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Create a buffer</a>
+                            <a className="btn" href="/docs/">Read the docs</a>
+                        </div>
                     </div>
                 </section>
 

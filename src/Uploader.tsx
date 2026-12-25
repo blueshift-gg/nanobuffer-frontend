@@ -254,13 +254,13 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 {data && !tooBig && (
                     <div className="tiles">
                         {[
-                            ["Address", preview?.address ?? "needs a wallet"],
+                            ["Address", preview?.address ?? ""],
                             ["Owner", kind === "nanobuffer" ? "nanobuffer" : (programAddress ?? "your program, once deployed")],
-                            ["Can change or close it", signer?.address ?? "needs a wallet"],
+                            ["Can change or close it", signer?.address ?? ""],
                             ["Account size", `${header + data.length} bytes${header ? `: ${header} authority + ${data.length} data` : ""}`],
                             ["sha256 of the data", digest],
-                            ["Deposit, back on close", rent === null ? "needs a wallet" : sol(rent)],
-                        ].map(([label, value]) => (
+                            ["Deposit, back on close", rent === null ? "" : sol(rent)],
+                        ].filter(([, value]) => value).map(([label, value]) => (
                             <div className="tile" key={label}>
                                 <span>{label}</span>
                                 <b title={value}>{value}</b>
