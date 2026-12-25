@@ -3,7 +3,8 @@ import { NanoBuffer } from "@blueshift-gg/nanobuffer";
 import { SigmaBuffer } from "@blueshift-gg/sigmabuffer";
 import type { Variant } from "./Code";
 
-declare const __NANOBUFFER_BYTES__: number;
+/** Size of the deployed nanobuffer program (deploy/nanobuffer.so in blueshift-gg/nanobuffer). */
+const NANOBUFFER_BYTES = 752;
 
 const PLACEHOLDER = "11111111111111111111111111111112" as Address;
 // A program can't pay fees, so the plan's signer is another key.
@@ -22,7 +23,7 @@ async function compute(variant: Variant) {
     const first = full[0]!.instructions.at(-1)!.data!.length - 4;
     const [minUnits, maxUnits] = [limit((await plan(first + 1))[1]!), limit(full[1]!)];
     return {
-        bytes: variant === "nano" ? __NANOBUFFER_BYTES__ : SigmaBuffer.bytecode(PLACEHOLDER).length,
+        bytes: variant === "nano" ? NANOBUFFER_BYTES : SigmaBuffer.bytecode(PLACEHOLDER).length,
         units: `${minUnits}–${maxUnits} CU`,
         minUnits,
         maxUnits,

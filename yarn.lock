@@ -2,6 +2,16 @@
 # yarn lockfile v1
 
 
+"@blueshift-gg/nanobuffer@^0.0.1":
+  version "0.0.1"
+  resolved "https://registry.yarnpkg.com/@blueshift-gg/nanobuffer/-/nanobuffer-0.0.1.tgz#870965ff492918c5adb511c7abe7367c1859a40a"
+  integrity sha512-pabRaqe7SFv+qGB3fjPJMZP3s/LgE+/5NRqDDzQ8+T2zR6ANgfL5oiBAi4phrKwXjCeuKEYAThLHky+JqQfztQ==
+
+"@blueshift-gg/sigmabuffer@^0.0.1":
+  version "0.0.1"
+  resolved "https://registry.yarnpkg.com/@blueshift-gg/sigmabuffer/-/sigmabuffer-0.0.1.tgz#8d1803c56dba612091a2867df3a457e7bb5cbc6b"
+  integrity sha512-Z6QEb5icEayepnOQU3+gyBFSu2lvnVPsiPYZFpO3NnVJCqoBnVhwf4N8O3BfYQLcHWfrOHEUwf3NvNngDh5RpQ==
+
 "@cloudflare/kv-asset-handler@0.5.1":
   version "0.5.1"
   resolved "https://registry.yarnpkg.com/@cloudflare/kv-asset-handler/-/kv-asset-handler-0.5.1.tgz#164097913e360621bd03e976873925d9599eb544"

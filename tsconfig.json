@@ -8,8 +8,7 @@
         "strict": true,
         "noEmit": true,
         "skipLibCheck": true,
-        "paths": { "@blueshift-gg/nanobuffer": ["./sdk/nanobuffer/index.ts"], "@blueshift-gg/sigmabuffer": ["./sdk/sigmabuffer/index.ts"] },
-        "types": ["vite/client"]
+                "types": ["vite/client"]
     },
-    "include": ["src", "sdk"]
+    "include": ["src"]
 }

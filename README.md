@@ -40,7 +40,7 @@ The network defaults to devnet everywhere except localhost (`initialCluster` in 
 
 ## The SDK
 
-`sdk/` is a copy of the TypeScript SDK and the built program from [blueshift-gg/nanobuffer](https://github.com/blueshift-gg/nanobuffer), so the site builds before the npm packages are published. After changing the SDK there, run `yarn sync-sdk ../nanobuffer` here. Once `@blueshift-gg/nanobuffer` and `@blueshift-gg/sigmabuffer` are on npm, the site can depend on them instead.
+The site uses the published [`@blueshift-gg/nanobuffer`](https://www.npmjs.com/package/@blueshift-gg/nanobuffer) and [`@blueshift-gg/sigmabuffer`](https://www.npmjs.com/package/@blueshift-gg/sigmabuffer) packages from [blueshift-gg/nanobuffer](https://github.com/blueshift-gg/nanobuffer). To pick up a new release, bump them in `package.json`.
 
 ## License
 

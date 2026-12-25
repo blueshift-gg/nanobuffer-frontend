@@ -8,10 +8,11 @@
         "build": "tsc --noEmit && vite build",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
-        "deploy": "wrangler deploy",
-        "sync-sdk": "scripts/sync-sdk.sh"
+        "deploy": "wrangler deploy"
     },
     "dependencies": {
+        "@blueshift-gg/nanobuffer": "^0.0.1",
+        "@blueshift-gg/sigmabuffer": "^0.0.1",
         "@solana/addresses": "8.7.0",
         "@solana/codecs": "8.7.0",
         "@solana/instructions": "8.7.0",
