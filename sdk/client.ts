@@ -147,7 +147,7 @@ function writeUnits(n: number, nano: boolean, claimedBy?: Address): number {
 }
 
 /**
- * Plans an upload without sending anything: the buffer's address, and one
+ * Plans a write without sending anything: the buffer's address, and one
  * ready transaction message per step. Use it to sign and send yourself, for
  * example with a wallet library of your own; `publish` carries the same
  * plan out with a client.
