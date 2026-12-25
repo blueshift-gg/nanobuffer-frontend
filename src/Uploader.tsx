@@ -69,6 +69,15 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
         return kind === "nanobuffer" ? new NanoBuffer(options) : new SigmaBuffer(programAddress, options);
     }, [rpc, kind, programAddress, version]);
     const [preview, setPreview] = useState<Planner | null>(null);
+    // The hash a program would check the buffer against.
+    const [digest, setDigest] = useState("");
+    useEffect(() => {
+        setDigest("");
+        if (!data) return;
+        let live = true;
+        sha256(data).then((h) => live && setDigest(toHex(h)));
+        return () => { live = false; };
+    }, [data]);
     useEffect(() => {
         setPreview(null);
         if (!data || !buffers || !signer) return;
@@ -188,12 +197,10 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     }
 
 
-    // Each transaction of the plan and the bytes it writes; a long plan shows its first three and its last.
-    const sends = (preview?.transactions ?? []).map((m, i) => ({ n: i + 1, bytes: ([...m.instructions].reverse().find((ix) => ix.programAddress === programAddress)?.data?.length ?? 4) - 4 }));
-    const shown = sends.length > 5 ? [...sends.slice(0, 3), null, sends.at(-1)!] : sends;
     const landed = cells.filter((c) => c === "landed").length;
     const display = groupCells(cells, MAX_CELLS);
-    const canUpload = !!data && !!signer && !!programAddress && !blocked && !tooBig && phase === "ready";
+    // The plan is recomputed when the data, wallet or program changes; writing waits for it.
+    const canUpload = !!data && !!signer && !!programAddress && !!preview && !blocked && !tooBig && phase === "ready";
     const started = phase !== "empty" && phase !== "ready";
     const reset = () => { setData(null); setPhase("empty"); setBuffer(null); setHashes(null); setError(""); };
     const approvals = Math.ceil(shardCount / BATCH);
@@ -201,7 +208,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
     return (
         <>
-            <Card title="Data" text="What your program will read: text or a file, up to 10 MB." badge={data ? fmtBytes(data.length) : "Empty"} state={tooBig ? "no" : data ? "ok" : undefined}>
+            <Card title="Data" badge={data ? fmtBytes(data.length) : "Empty"} state={tooBig ? "no" : data ? "ok" : undefined}>
                 <div className="seg" role="tablist" aria-label="Kind of data" style={{ "--seg-index": MODES.indexOf(mode), "--seg-count": MODES.length } as React.CSSProperties}>
                     <span className="seg-thumb" aria-hidden="true" />
                     {MODES.map((m) => (
@@ -245,56 +252,30 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 {tooBig && <p className="error">That's over the 10 MB limit for one account. Pick something smaller.</p>}
             </Card>
 
-            <Card title="Review" text="What will be sent and what it costs, before you sign." badge={!data || tooBig ? "Pending" : preview ? "Ready" : "Needs a wallet"} state={data && !tooBig && preview ? "ok" : undefined}>
-                {!data || tooBig ? (
-                    <p className="hint">Add some data first.</p>
-                ) : !preview ? (
-                    <p className="hint">
-                        {fmtBytes(data.length)} in about {plural(shardCount, "transaction")}. Connect a wallet to see the buffer's address, each transaction and the exact cost.
-                    </p>
-                ) : (
-                    <div className="review">
-                        <div>
-                            <h4>What gets sent</h4>
-                            <p className="review-to">
-                                {fmtBytes(data.length)} to <code title={preview.address}>{preview.address}</code> on {cluster.name}, in {plural(sends.length, "transaction")} and{" "}
-                                {plural(approvals, "wallet approval")}.
-                            </p>
-                            <ol className="sends">
-                                {shown.map((row, i) =>
-                                    row ? (
-                                        <li key={i}>
-                                            <span>{row.n}</span>
-                                            <span>{row.n === 1 ? "Create the buffer, write" : "Write"}</span>
-                                            <b>{fmtBytes(row.bytes)}</b>
-                                        </li>
-                                    ) : (
-                                        <li key={i} className="more">
-                                            <span>…</span>
-                                            <span>{sends.length - 4} more writes like these</span>
-                                        </li>
-                                    ),
-                                )}
-                            </ol>
-                        </div>
-                        <div>
-                            <h4>What it costs</h4>
-                            <dl className="receipt">
-                                <dt>Deposit, held while the buffer is open</dt><dd>{sol(preview.deposit)}</dd>
-                                <dt>Network fees</dt><dd>{sol(fees)}</dd>
-                                <dt>Leaves your wallet now</dt><dd>{sol(preview.deposit + fees)}</dd>
-                                <dt>Comes back when you close it</dt><dd>{sol(preview.deposit)}</dd>
-                                <dt className="total">You pay</dt><dd className="total">{sol(fees)}</dd>
-                            </dl>
-                        </div>
+            <Card title="Review" text="The account this creates." badge={!data || tooBig ? "Pending" : preview ? "Ready" : "Needs a wallet"} state={data && !tooBig && preview ? "ok" : undefined}>
+                {data && !tooBig && (
+                    <div className="tiles">
+                        {[
+                            ["Address", preview?.address ?? "needs a wallet"],
+                            ["Owner", kind === "nanobuffer" ? "nanobuffer" : (programAddress ?? "your program, once deployed")],
+                            ["Can change or close it", signer?.address ?? "needs a wallet"],
+                            ["Account size", `${header + data.length} bytes${header ? `: ${header} authority + ${data.length} data` : ""}`],
+                            ["sha256 of the data", digest],
+                            ["Deposit, back on close", rent === null ? "needs a wallet" : sol(rent)],
+                        ].map(([label, value]) => (
+                            <div className="tile" key={label}>
+                                <span>{label}</span>
+                                <b title={value}>{value}</b>
+                            </div>
+                        ))}
                     </div>
                 )}
+                {data && !tooBig && preview && <p className="hint small">{plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}, about {sol(fees)} in fees.</p>}
                 {data && signer && version !== 1 && <p className="hint">Your wallet can't sign the newer, larger transactions, so this takes more of them.</p>}
             </Card>
 
             <Card
                 title={phase === "done" || phase === "closing" ? "Written" : phase === "closed" ? "Closed" : "Write"}
-                text={phase === "done" || phase === "closing" ? "Your data is onchain. Pass the buffer to your program, then close it." : "Your wallet signs, the chunks land, and every byte is checked."}
                 badge={phase === "done" || phase === "closing" || phase === "closed" ? "Success" : busy ? "Working" : phase === "missing" ? "Incomplete" : canUpload ? "Ready" : "Pending"}
                 state={phase === "done" || phase === "closing" || phase === "closed" ? "ok" : busy ? "busy" : phase === "missing" ? "no" : undefined}
             >
@@ -331,7 +312,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 </div>
                 {(phase === "done" || phase === "closing") && buffer ? (
                     <div className="use">
-                        <p>Pass this address to your program as an account.</p>
                         <div className="address">
                             <code>{buffer.address}</code>
                             <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(buffer.address)}>Copy</button>
@@ -341,7 +321,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                             {hashes && <> sha256 <code>{hashes.actual}</code></>}
                         </p>
                         <pre className="use-code"><code>{highlight(kind === "nanobuffer" ? "let buffer = NanoBuffer::from_account_view(buffer)?;" : `let buffer = SigmaBuffer::from_account_view(buffer, &address!("${programAddress}"))?;`)}</code></pre>
-                        <p>When your program is done with it, close it to get your deposit back. You can also close it later from Your buffers.</p>
                         <div className="row">
                             <button type="button" className="btn" onClick={close} disabled={phase === "closing"}>
                                 {phase === "closing" ? "Closing…" : `Close and get ${rent ? sol(rent) : "your deposit"} back`}

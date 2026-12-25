@@ -118,7 +118,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
 
     return (
         <>
-            <Card title="Your program" text="Your own copy, with the one key that can write compiled in. Built in your browser, deployed from your wallet." badge={found ? "Deployed" : deploying ? "Deploying" : "Pending"} state={found ? "ok" : deploying ? "busy" : undefined}>
+            <Card title="Your program" text="Your copy of sigmabuffer, with the writer's key compiled in." badge={found ? "Deployed" : deploying ? "Deploying" : "Pending"} state={found ? "ok" : deploying ? "busy" : undefined}>
                 <div className="deploy">
                 {!signer ? (
                     <>

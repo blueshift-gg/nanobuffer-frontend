@@ -81,11 +81,8 @@ export function Create() {
 
             <main className={`create page-${variant}`}>
                 <header className="create-head">
-                    <h1>Put data onchain</h1>
-                    <p className="lede">
-                        Pick a program, review what will be sent, and write from your wallet. The deposit comes back when you close the buffer. In your own code this is{" "}
-                        <a className="link" href="/docs/#start">one call</a>.
-                    </p>
+                    <h1>Create a buffer</h1>
+                    <p className="lede">An account your program reads. Close it to get the deposit back.</p>
                 </header>
 
                 {missing && (
@@ -95,7 +92,7 @@ export function Create() {
                     </div>
                 )}
 
-                <Card title="Program" text="Who is allowed to write: any wallet, or one key only." badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
+                <Card title="Program" badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
                     <PermissionSwitch variant={variant} onChange={pick} />
                     <div className="fields">
                         <label>
@@ -109,8 +106,8 @@ export function Create() {
                             </span>
                         </label>
                         <label>
-                            <span>Wallet, which signs and pays</span>
-                            <input className="field mono" readOnly disabled value={signer?.address ?? ""} placeholder="Connect a wallet in the header" />
+                            <span>Wallet</span>
+                            <input className="field mono" readOnly disabled value={signer?.address ?? ""} placeholder="Not connected" />
                         </label>
                     </div>
                 </Card>

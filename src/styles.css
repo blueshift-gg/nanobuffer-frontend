@@ -134,22 +134,11 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .fields { display: grid; gap: 1rem; width: 100%; grid-template-columns: max-content minmax(0, 1fr); align-items: end; }
 .fields label { display: grid; gap: 0.35rem; font-size: 0.9rem; color: var(--muted); }
 .fields .field { height: 2.75rem; padding: 0 0.75rem; }
-.review { display: grid; gap: 1.5rem 2.5rem; width: 100%; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
-.review h4 { font: 600 0.8125rem var(--sans, inherit); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.6rem; }
-.review-to { color: var(--muted); margin: 0 0 0.75rem; }
-.review-to code { color: var(--text); font-size: 0.8125rem; overflow-wrap: anywhere; }
-.sends { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
-.sends li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.75rem; padding: 0.5rem 0.8rem; font-size: 0.9375rem; }
-.sends li + li { border-top: 1px solid var(--line); }
-.sends li > :first-child { color: var(--muted); font-family: var(--mono); font-size: 0.8125rem; align-self: center; }
-.sends b { font: 500 0.875rem var(--mono); }
-.sends .more { color: var(--muted); }
-.receipt { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1.5rem; margin: 0; padding: 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.9375rem; }
-.receipt dt { color: var(--muted); }
-.receipt dd { margin: 0; font: 500 0.875rem var(--mono); text-align: right; }
-.receipt .total { padding-top: 0.6rem; border-top: 1px solid var(--line); color: var(--text); font-weight: 600; }
-.receipt dd.total { color: var(--accent); }
-@media (max-width: 52rem) { .review { grid-template-columns: 1fr; } }
+.tiles { display: grid; gap: 0.6rem; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tile { display: grid; gap: 0.25rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: rgb(255 255 255 / 0.03); min-width: 0; }
+.tile span { color: var(--muted); font-size: 0.8125rem; }
+.tile b { font: 500 0.875rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 52rem) { .tiles { grid-template-columns: 1fr; } }
 @media (max-width: 40rem) { .fields { grid-template-columns: 1fr; } }
 .use-code { margin: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow-x: auto; max-width: 100%; font-size: 0.875rem; }
 .try { display: grid; gap: 1.25rem; justify-items: start; padding: clamp(1.25rem, 3vw, 2.25rem); border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); background: var(--raised); text-decoration: none; color: inherit; }
