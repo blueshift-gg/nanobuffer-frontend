@@ -140,6 +140,11 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .tile b { font: 500 0.875rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 52rem) { .tiles { grid-template-columns: 1fr; } }
 @media (max-width: 40rem) { .fields { grid-template-columns: 1fr; } }
+/* The buffer list sits under the cards and matches them. */
+.create .buffers { padding: 1.25rem; }
+.create .buffers-head h3 { font-size: 1.125rem; }
+.use { width: 100%; }
+.use .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .use-code { margin: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow-x: auto; max-width: 100%; font-size: 0.875rem; }
 .try { display: grid; gap: 1.25rem; justify-items: start; padding: clamp(1.25rem, 3vw, 2.25rem); border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); background: var(--raised); text-decoration: none; color: inherit; }
 .try:hover { border-color: var(--line-strong); }

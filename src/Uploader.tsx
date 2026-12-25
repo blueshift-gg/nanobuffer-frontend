@@ -55,7 +55,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const [error, setError] = useState("");
     const [buffer, setBuffer] = useState<{ address: Address } | null>(null);
     const [missing, setMissing] = useState(0);
-    const [hashes, setHashes] = useState<{ expected: string; actual: string } | null>(null);
     const [dragging, setDragging] = useState(false);
     const plannerRef = useRef<Planner | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
@@ -145,7 +144,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     async function upload() {
         if (!data || !wallet || !buffers || !preview) return;
         setError("");
-        setHashes(null);
         try {
             setBuffer({ address: preview.address });
             plannerRef.current = preview;
@@ -164,7 +162,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
             setPhase("verifying");
             const onChain = await getAccountBytes(rpc, preview.address);
             if (!onChain) throw new Error("The buffer account isn't there. Start again.");
-            setHashes({ expected: toHex(await sha256(data)), actual: toHex(await sha256(onChain.subarray(header))) });
+            if (toHex(await sha256(onChain.subarray(header))) !== toHex(await sha256(data))) throw new Error("The bytes onchain don't match your data. Close the buffer and start again.");
             setPhase("done");
             onResult?.({ address: preview.address, data });
         } catch (e) {
@@ -202,7 +200,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     // The plan is recomputed when the data, wallet or program changes; writing waits for it.
     const canUpload = !!data && !!signer && !!programAddress && !!preview && !blocked && !tooBig && phase === "ready";
     const started = phase !== "empty" && phase !== "ready";
-    const reset = () => { setData(null); setPhase("empty"); setBuffer(null); setHashes(null); setError(""); };
+    const reset = () => { setData(null); setPhase("empty"); setBuffer(null); setError(""); };
     const approvals = Math.ceil(shardCount / BATCH);
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -276,10 +274,11 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
             <Card
                 title={phase === "done" || phase === "closing" ? "Written" : phase === "closed" ? "Closed" : "Write"}
+                text={phase === "done" || phase === "closing" ? `${fmtBytes(data!.length)} onchain, checked byte for byte.` : phase === "closed" ? "The deposit is back in your wallet." : undefined}
                 badge={phase === "done" || phase === "closing" || phase === "closed" ? "Success" : busy ? "Working" : phase === "missing" ? "Incomplete" : canUpload ? "Ready" : "Pending"}
                 state={phase === "done" || phase === "closing" || phase === "closed" ? "ok" : busy ? "busy" : phase === "missing" ? "no" : undefined}
             >
-                {started && (
+                {(busy || phase === "missing") && (
                     <div className="cells" role="img" aria-label={`${landed} of ${cells.length} chunks onchain`}>
                         {display.map((c, i) => <i key={i} className={`c-${c}`} />)}
                     </div>
@@ -304,35 +303,25 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                             <button type="button" className="btn btn-go" onClick={resend}>Send the rest</button>
                         </>
                     )}
-                    {(phase === "done" || phase === "closing") && (
-                        <p className="status ok">All {fmtBytes(data!.length)} are onchain and match your data.</p>
-                    )}
-                    {phase === "closed" && <p className="status ok">Closed. Your deposit is back in your wallet.</p>}
                     {error && <p className="error" role="alert">{error}</p>}
                 </div>
-                {(phase === "done" || phase === "closing") && buffer ? (
+                {(phase === "done" || phase === "closing") && buffer && (
                     <div className="use">
                         <div className="address">
                             <code>{buffer.address}</code>
                             <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(buffer.address)}>Copy</button>
                         </div>
-                        <p className="hint small">
-                            <a className="link" href={explorerUrl(cluster, "address", buffer.address)} target="_blank" rel="noreferrer">View in explorer</a>
-                            {hashes && <> sha256 <code>{hashes.actual}</code></>}
-                        </p>
-                        <pre className="use-code"><code>{highlight(kind === "nanobuffer" ? "let buffer = NanoBuffer::from_account_view(buffer)?;" : `let buffer = SigmaBuffer::from_account_view(buffer, &address!("${programAddress}"))?;`)}</code></pre>
+                        <pre className="use-code"><code>{highlight(kind === "nanobuffer" ? "let buffer = NanoBuffer::from_account_view(buffer)?;" : `let buffer = SigmaBuffer::from_account_view(\n    buffer,\n    &address!("${programAddress}"),\n)?;`)}</code></pre>
                         <div className="row">
                             <button type="button" className="btn" onClick={close} disabled={phase === "closing"}>
-                                {phase === "closing" ? "Closing…" : `Close and get ${rent ? sol(rent) : "your deposit"} back`}
+                                {phase === "closing" ? "Closing…" : `Close and get ${rent ? sol(rent) : "the deposit"} back`}
                             </button>
-                            <button type="button" className="link" onClick={reset} disabled={phase === "closing"}>Store something else</button>
+                            <a className="btn" href={explorerUrl(cluster, "address", buffer.address)} target="_blank" rel="noreferrer">Explorer</a>
+                            <button type="button" className="btn" onClick={reset} disabled={phase === "closing"}>Create another</button>
                         </div>
                     </div>
-                ) : phase === "closed" ? (
-                    <div className="row"><button type="button" className="btn" onClick={reset}>Store something else</button></div>
-                ) : (
-                    null
                 )}
+                {phase === "closed" && <div className="row"><button type="button" className="btn" onClick={reset}>Create another</button></div>}
             </Card>
         </>
     );
