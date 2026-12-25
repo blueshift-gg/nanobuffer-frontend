@@ -7,11 +7,12 @@ const INSTALL: { lang: "ts" | "rust"; cmd: string }[] = [
 ];
 
 /** The two install commands: the SDK for your app, the crate for your program. */
-export function HeroCode() {
+export function HeroCode({ onCopy }: { onCopy?: () => void }) {
     const [copied, setCopied] = useState("");
     const copy = (cmd: string) => {
         navigator.clipboard?.writeText(cmd);
         setCopied(cmd);
+        onCopy?.();
         setTimeout(() => setCopied((c) => (c === cmd ? "" : c)), 1500);
     };
     return (

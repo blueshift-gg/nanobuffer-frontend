@@ -1,48 +1,34 @@
-import { Header, programQuery, useVariant } from "./Header";
-import { HowItWorks } from "./How";
-import { Compare } from "./Compare";
+import { useEffect, useState } from "react";
 import { AsciiLogo } from "./Ascii";
 import { HeroCode } from "./HeroCode";
 import { Footer } from "./Footer";
+import { Header, programQuery, useVariant } from "./Header";
 import { PermissionHeadline, PermissionExplain } from "./Permission";
 
-
+/** The landing page: one screen. Everything else lives in the docs and on the create page. */
 export function App() {
     const [variant, setVariant] = useVariant();
+    // The logo behind the text comes forward for a moment when you switch program or copy a command.
+    const [surge, setSurge] = useState(0);
+    useEffect(() => {
+        if (!surge) return;
+        const t = setTimeout(() => setSurge(0), 1200);
+        return () => clearTimeout(t);
+    }, [surge]);
+    const pick = (v: typeof variant) => { setVariant(v); setSurge((n) => n + 1); };
     return (
         <>
-            <Header variant={variant} onVariant={setVariant} />
-
-            <main className={`page-${variant}`}>
-                <section className="hero">
-                    <AsciiLogo face={variant} />
-                    <div className="hero-text">
-                        <PermissionHeadline variant={variant} />
-                        <PermissionExplain variant={variant} />
-                        <div className="hero-cta">
-                            <a className="btn btn-go" href={`/create/${programQuery(variant)}`}>Create a buffer</a>
-                            <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
-                        </div>
-                        <HeroCode />
-                    </div>
-                </section>
-
-                <HowItWorks variant={variant} />
-
-                <section className="section" id="compare" aria-labelledby="compare-title">
-                    <header className="rail">
-                        <h2 id="compare-title">Which program</h2>
-                        <p className="lede">Same buffers. The difference is who can write them.</p>
-                        <button type="button" className="btn" onClick={() => { setVariant(variant === "nano" ? "sigma" : "nano"); document.getElementById("top")?.scrollIntoView({ behavior: "smooth" }); }}>
-                            Switch to {variant === "nano" ? "sigmabuffer" : "nanobuffer"}
-                        </button>
-                    </header>
-                    <div className="section-body">
-                        <Compare variant={variant} />
-                    </div>
-                </section>
+            <Header variant={variant} onVariant={pick} />
+            <main className={`landing page-${variant}${surge ? " surge" : ""}`}>
+                <AsciiLogo face={variant} />
+                <PermissionHeadline variant={variant} />
+                <PermissionExplain variant={variant} />
+                <HeroCode onCopy={() => setSurge((n) => n + 1)} />
+                <div className="hero-cta">
+                    <a className="btn btn-go" href={`/create/${programQuery(variant)}`}>Create a buffer</a>
+                    <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
+                </div>
             </main>
-
             <Footer />
         </>
     );
