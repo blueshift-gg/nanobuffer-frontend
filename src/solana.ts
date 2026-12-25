@@ -20,7 +20,7 @@ import {
     isSolanaError,
     SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
 } from "@solana/kit";
-import { NANOBUFFER_ERRORS, type BufferTransaction } from "@sdk";
+import { NANOBUFFER_ERRORS, type BufferTransaction } from "@blueshift-gg/nanobuffer";
 
 export type ClusterId = "mainnet" | "devnet" | "localnet";
 

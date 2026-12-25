@@ -1,5 +1,5 @@
 import { getAddressDecoder, type Address } from "@solana/kit";
-import { SigmaBuffer } from "@sdk/sigma";
+import { SigmaBuffer } from "@blueshift-gg/sigmabuffer";
 import { getAccountBytes, type Rpc } from "./solana";
 
 /** Gives up on a slow RPC instead of leaving a spinner up forever. */

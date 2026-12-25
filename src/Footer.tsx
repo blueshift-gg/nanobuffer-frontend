@@ -1,4 +1,4 @@
-import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
+import { NANOBUFFER_PROGRAM_ADDRESS } from "@blueshift-gg/nanobuffer";
 import { PixelIcon } from "./Pixel";
 import { CLUSTERS, explorerUrl, type Cluster } from "./solana";
 

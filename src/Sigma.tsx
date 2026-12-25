@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { address, isAddress, type Address } from "@solana/kit";
-import { getProgramDataAddress } from "@sdk/loader";
-import { SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
+import { getProgramDataAddress, SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@blueshift-gg/sigmabuffer";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
 import { errorMessage, explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Card } from "./Card";

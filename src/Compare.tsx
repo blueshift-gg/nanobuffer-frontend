@@ -1,4 +1,4 @@
-import { SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
+import { SIGMABUFFER_DEPOSIT } from "@blueshift-gg/sigmabuffer";
 import { metrics } from "./Metrics";
 import { PixelIcon } from "./Pixel";
 import { sol } from "./solana";

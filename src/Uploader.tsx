@@ -2,10 +2,10 @@ import { fmtBytes } from "./solana";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Address, Transaction, TransactionSigner } from "@solana/kit";
-import { NanoBuffer, type WritePlan } from "@sdk";
+import { NanoBuffer, type WritePlan } from "@blueshift-gg/nanobuffer";
 import { Card } from "./Card";
 import { highlight } from "./Code";
-import { SigmaBuffer } from "@sdk/sigma";
+import { SigmaBuffer } from "@blueshift-gg/sigmabuffer";
 import {
     errorMessage,
     explorerUrl,

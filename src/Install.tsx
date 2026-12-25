@@ -5,8 +5,8 @@ import { LangIcon } from "./LangIcon";
 /** The two install commands: the SDK for your app, the crate for your program. */
 export function Install({ variant }: { variant: Variant }) {
     const INSTALL: { lang: "ts" | "rust"; cmd: string }[] = [
-        { lang: "ts", cmd: "npm i @blueshift-gg/nanobuffer" },
-        { lang: "rust", cmd: variant === "nano" ? "cargo add nanobuffer" : "cargo add sigmabuffer" },
+        { lang: "ts", cmd: `npm i @blueshift-gg/${variant === "nano" ? "nanobuffer" : "sigmabuffer"}` },
+        { lang: "rust", cmd: `cargo add ${variant === "nano" ? "nanobuffer" : "sigmabuffer"}` },
     ];
     const [copied, setCopied] = useState("");
     const copy = (cmd: string) => {

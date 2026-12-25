@@ -1,6 +1,6 @@
 import { getTransactionMessageComputeUnitLimit, type Address } from "@solana/kit";
-import { NanoBuffer } from "@sdk";
-import { SigmaBuffer } from "@sdk/sigma";
+import { NanoBuffer } from "@blueshift-gg/nanobuffer";
+import { SigmaBuffer } from "@blueshift-gg/sigmabuffer";
 import type { Variant } from "./Code";
 
 declare const __NANOBUFFER_BYTES__: number;

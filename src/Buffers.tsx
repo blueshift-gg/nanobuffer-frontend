@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { type Address } from "@solana/kit";
-import { NanoBuffer } from "@sdk";
-import { SigmaBuffer } from "@sdk/sigma";
+import { NanoBuffer } from "@blueshift-gg/nanobuffer";
+import { SigmaBuffer } from "@blueshift-gg/sigmabuffer";
 import { withTimeout } from "./accounts";
 import { errorMessage, bestVersion, explorerUrl, getAccountBytes, land, signBatch, sol, withLimits, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { fmtBytes } from "./solana";

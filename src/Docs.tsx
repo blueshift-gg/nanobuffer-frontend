@@ -1,6 +1,6 @@
 import { Header, useVariant } from "./Header";
 import { useEffect, useState } from "react";
-import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
+import { NANOBUFFER_PROGRAM_ADDRESS } from "@blueshift-gg/nanobuffer";
 import { highlight } from "./Code";
 import { LangIcon } from "./LangIcon";
 import { Footer } from "./Footer";
@@ -121,9 +121,12 @@ export function Docs() {
                     <section id="start">
                         <h2>Quickstart</h2>
                         <h3>1. Install</h3>
-                        <Code>{`npm i @blueshift-gg/nanobuffer @solana/kit   # your client
-cargo add nanobuffer                         # your program
-cargo add sigmabuffer                        # your program, reading your own sigmabuffer`}</Code>
+                        <Code>{`npm i @blueshift-gg/nanobuffer @solana/kit    # your client
+cargo add nanobuffer                          # your program
+
+# or, for your own sigmabuffer
+npm i @blueshift-gg/sigmabuffer @solana/kit
+cargo add sigmabuffer`}</Code>
                         <h3>2. Write from your client</h3>
                         <p>
                             If the proof fits the transaction, it travels inline. If not, it is written to a buffer
@@ -235,6 +238,7 @@ let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;   // sigma
                     <section id="deploy">
                         <h2>Your own sigmabuffer</h2>
                         <p>One transaction deploys a copy with your key compiled in. No toolchain is needed. Or deploy it from the <a className="link" href="/create/?program=sigmabuffer">homepage</a>.</p>
+                        <Code>{`npm i @blueshift-gg/sigmabuffer @solana/kit`}</Code>
                         <Code lang="ts">{`const sigma = await SigmaBuffer.deploy({ authority: signer.address }, { rpc }).send([signer]);
 const again = new SigmaBuffer(sigma.program, { rpc });`}</Code>
                         <p>

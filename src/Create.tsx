@@ -1,7 +1,7 @@
 import { Header } from "./Header";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createSolanaRpc, type Address } from "@solana/kit";
-import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
+import { NANOBUFFER_PROGRAM_ADDRESS } from "@blueshift-gg/nanobuffer";
 import { CLUSTERS, isExecutable, type BatchSigner, type ClusterId } from "./solana";
 import { SigmaPanel } from "./Sigma";
 import { Uploader } from "./Uploader";
