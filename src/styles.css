@@ -343,6 +343,11 @@ a.btn-ink, a.btn-go { color: var(--bg); }
 .landing h1 { font-size: clamp(2.6rem, 4.9vw, 4.25rem); font-weight: 600; line-height: 1.04; letter-spacing: -0.03em; }
 .landing h1 > span { display: block; white-space: nowrap; }
 .landing h1 em { font-style: normal; color: var(--accent); transition: color 200ms; }
+/* The ending of "permission" slides between "less" and "ed" with the switch. */
+.perm-suffix { display: inline-grid; overflow: clip; overflow-clip-margin: 0.12em; vertical-align: bottom; }
+.perm-suffix > span { grid-area: 1 / 1; transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms; }
+.perm-suffix > span:first-child:not(.on) { transform: translateY(-0.9em); opacity: 0; }
+.perm-suffix > span:last-child:not(.on) { transform: translateY(0.9em); opacity: 0; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
 .pick { display: flex; justify-content: center; padding-top: 2rem; }
 .pick .perm-switch { width: min(30rem, 100%); }
