@@ -42,7 +42,7 @@ export function Buffers({ variant, cluster, rpc, signer, program, refresh }: Pro
             .catch((e) => live && setListError(/not.*(allowed|available|supported)|excluded|disabled|-32601|-32010/i.test(String(e?.message ?? e)) ? "This network's RPC doesn't allow listing accounts." : "Couldn't list your buffers right now."))
             .finally(() => live && setLoading(false));
         return () => { live = false; };
-    }, [rpc, program, signer, nano, refresh, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [rpc, program, signer?.address, nano, refresh, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const closeIx = useCallback(
         (buffer: Address) =>

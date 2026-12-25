@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction } from "@solana/kit";
-import { MAX_ACCOUNT_SIZE, getBufferAddress, randomSeed, sha256, toHex, type BufferPlanner, type BufferPlannerOptions, type TransactionPlan } from "@sdk";
+import { MAX_ACCOUNT_SIZE, getBufferAddress, randomSeed, rentExemption, sha256, toHex, type BufferPlanner, type BufferPlannerOptions, type TransactionPlan } from "@sdk";
 import {
     land,
     REBROADCAST_MS,
@@ -55,7 +55,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const [phase, setPhase] = useState<Phase>("empty");
     const [cells, setCells] = useState<CellState[]>([]);
     const [error, setError] = useState("");
-    const [rent, setRent] = useState<bigint | null>(null);
     const priority = priorityFor(cluster);
     const [buffer, setBuffer] = useState<{ address: Address } | null>(null);
     const seedMemo = useRef("");
@@ -79,13 +78,12 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
     const shardCount = preview?.shards.length ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
     const tooBig = data ? data.length + header > MAX_ACCOUNT_SIZE : false;
+    const rent = data ? rentExemption(data.length + header) : null;
 
     useEffect(() => {
         if (!data || busy || phase === "done" || phase === "closed") return;
         setCells(Array(shardCount).fill("todo"));
-        setRent(null);
-        rpc.getMinimumBalanceForRentExemption(BigInt(data.length + header)).send().then(setRent).catch(() => {});
-    }, [data, shardCount, rpc, header]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [data, shardCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const [media, setMedia] = useState(false);
     const choose = (bytes: Uint8Array, label: string, type = "") => {
@@ -232,7 +230,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
             // One approval covers the create transaction and the first writes.
             setPhase("signing");
-            const lamports = await rpc.getMinimumBalanceForRentExemption(BigInt(planner.size)).send();
+            const lamports = rentExemption(planner.size);
             const first = planner.shards.slice(1, BATCH).map((_, k) => k + 1);
             const batch = await signBatch(rpc, signer, [planner.createAccount(lamports), ...first.map((i) => planner.shardWrite(i))], [], version);
             const [create, ...writes] = batch.transactions;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { address, generateKeyPairSigner, isAddress, type Address, type TransactionSigner } from "@solana/kit";
-import { getSigmaBufferDeployment, LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, SigmaBuffer, type BufferPlannerOptions } from "@sdk";
+import { getSigmaBufferDeployment, LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption, SigmaBuffer, type BufferPlannerOptions } from "@sdk";
 import { programStatus } from "./accounts";
 import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Uploader, type UploaderProps } from "./Uploader";
@@ -36,7 +36,6 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
     const [immutable, setImmutable] = useState(false);
     const [deploying, setDeploying] = useState("");
     const [error, setError] = useState("");
-    const [cost, setCost] = useState<bigint | null>(null);
     const [paste, setPaste] = useState("");
     const [pasting, setPasting] = useState(false);
 
@@ -52,13 +51,10 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             .then((p) => { if (live && p) setProgram(p); })
             .finally(() => live && setChecking(false));
         return () => { live = false; };
-    }, [cluster, rpc, signer]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [cluster, rpc, signer?.address]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => {
-        Promise.all([LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER + PROGRAM_SIZE].map((s) => rpc.getMinimumBalanceForRentExemption(BigInt(s)).send()))
-            .then(([a, b]) => setCost(a + b + 3n * 5_000n)) // one transaction, three signatures
-            .catch(() => setCost(null));
-    }, [rpc]);
+    // Rent is a fixed formula (the SDK's rentExemption), so no RPC calls for it.
+    const cost = rentExemption(LOADER_PROGRAM_SIZE) + rentExemption(LOADER_PROGRAMDATA_HEADER + PROGRAM_SIZE) + 3n * 5_000n; // one transaction, three signatures
 
     const keep = (p: Address) => {
         setProgram(p);
@@ -74,7 +70,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             setDeploying("Building your program…");
             const [prog, loaderBuffer] = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
             const authority = { address: signer.address } as TransactionSigner;
-            const rent = (space: number) => rpc.getMinimumBalanceForRentExemption(BigInt(space)).send();
+            const rent = rentExemption;
             const d = await getSigmaBufferDeployment({ authority, program: prog, loaderBuffer, rent, immutable });
             setDeploying("Approve the deploy in your wallet.");
             // One transaction: nothing depends on an earlier one, so wallets can simulate it.
@@ -133,7 +129,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                     <>
                         <p>
                             Builds a {PROGRAM_SIZE}-byte program in your browser with <code>{short(signer.address)}</code> as its only writer, and deploys it. It costs about{" "}
-                            {cost === null ? "…" : sol(cost)}, almost all of it a deposit held by the program. You can close it later to get that back.
+                            {sol(cost)}, almost all of it a deposit held by the program. You can close it later to get that back.
                         </p>
                         <label className="check">
                             <input type="checkbox" checked={immutable} onChange={(e) => setImmutable(e.target.checked)} disabled={!!deploying} />

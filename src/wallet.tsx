@@ -10,7 +10,13 @@ const SIGN_TRANSACTION = "solana:signTransaction";
 
 /** Turns a connected wallet account into a BatchSigner (one approval per batch). */
 function WalletBridge({ account, chain, onSigner }: { account: UiWalletAccount; chain: `solana:${string}`; onSigner: (s: BatchSigner) => void }) {
+    // useSignTransactions returns a new function every render; keep the latest in a
+    // ref so the signer below stays the same object for as long as the account does.
+    // A new signer each render would loop: App stores it, re-renders us, and every
+    // effect keyed on the signer refetches from the RPC.
     const signTransactions = useSignTransactions(account, chain);
+    const signRef = useRef(signTransactions);
+    signRef.current = signTransactions;
     const signer = useMemo<BatchSigner>(() => {
         const encoder = getTransactionEncoder();
         const decoder = getTransactionDecoder();
@@ -20,11 +26,11 @@ function WalletBridge({ account, chain, onSigner }: { account: UiWalletAccount; 
             label: account.label ?? "Wallet",
             versions: feature.supportedTransactionVersions ?? ["legacy", 0],
             async signAll(txs: Transaction[]) {
-                const out = await signTransactions(...txs.map((tx) => ({ transaction: new Uint8Array(encoder.encode(tx)) })));
+                const out = await signRef.current(...txs.map((tx) => ({ transaction: new Uint8Array(encoder.encode(tx)) })));
                 return out.map(({ signedTransaction }) => decoder.decode(signedTransaction) as Transaction);
             },
         };
-    }, [account, signTransactions]);
+    }, [account, chain]);
     useEffect(() => onSigner(signer), [signer, onSigner]);
     return null;
 }
@@ -88,11 +94,15 @@ export function WalletControl({ cluster, rpc, signer, onSigner, open, onOpenChan
     useEffect(() => {
         if (!signer) return setBalance(null);
         let live = true;
-        const load = () => rpc.getBalance(signer.address, { commitment: "confirmed" }).send().then((r) => live && setBalance(r.value)).catch(() => {});
+        const owner = signer.address;
+        const load = () => rpc.getBalance(owner, { commitment: "confirmed" }).send().then((r) => live && setBalance(r.value)).catch(() => {});
         load();
-        const t = setInterval(load, 8000);
-        return () => { live = false; clearInterval(t); };
-    }, [signer, rpc]);
+        // Refresh now and then while the tab is visible, and on coming back to it.
+        const t = setInterval(() => document.visibilityState === "visible" && load(), 30_000);
+        const onVisible = () => document.visibilityState === "visible" && load();
+        document.addEventListener("visibilitychange", onVisible);
+        return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
+    }, [signer?.address, rpc]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (!open) return;
