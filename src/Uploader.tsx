@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction, TransactionSigner } from "@solana/kit";
 import { NanoBuffer, type WritePlan } from "@sdk";
+import { Card } from "./Card";
 import { highlight } from "./Code";
 import { SigmaBuffer } from "@sdk/sigma";
 import {
@@ -35,8 +36,6 @@ export interface UploaderProps {
     rpc: Rpc;
     signer: BatchSigner | null;
     programAddress: Address | null;
-    /** How many steps come before these on the page. */
-    start?: number;
     /** Why writing isn't possible yet, if it isn't. */
     blocked?: string;
     /** Opens the wallet picker. */
@@ -45,7 +44,7 @@ export interface UploaderProps {
     onResult?: (result: { address: Address; data: Uint8Array } | null) => void;
 }
 
-export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
+export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
     const header = kind === "nanobuffer" ? 32 : 0;
     const [data, setData] = useState<Uint8Array | null>(null);
     const [name, setName] = useState("");
@@ -115,6 +114,7 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
         else clear();
     }, [mode, text, editable]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // One signature each; the close that returns the deposit is one more.
     const fees = preview ? BigInt(preview.chunks + 1) * 5000n : 0n;
     /** The connected wallet as a Kit signer. The SDK hands it each batch in one call, so the wallet asks once per batch. */
     const wallet = useMemo(() => {
@@ -188,6 +188,9 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
     }
 
 
+    // Each transaction of the plan and the bytes it writes; a long plan shows its first three and its last.
+    const sends = (preview?.transactions ?? []).map((m, i) => ({ n: i + 1, bytes: ([...m.instructions].reverse().find((ix) => ix.programAddress === programAddress)?.data?.length ?? 4) - 4 }));
+    const shown = sends.length > 5 ? [...sends.slice(0, 3), null, sends.at(-1)!] : sends;
     const landed = cells.filter((c) => c === "landed").length;
     const display = groupCells(cells, MAX_CELLS);
     const canUpload = !!data && !!signer && !!programAddress && !blocked && !tooBig && phase === "ready";
@@ -197,9 +200,8 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
     return (
-        <ol className="steps" aria-label="Put data onchain" style={{ counterReset: `step ${start}` }}>
-            <li className={`step ${data ? "done" : ""}`}>
-                <h3>Your data</h3>
+        <>
+            <Card title="Data" text="What your program will read: text or a file, up to 10 MB." badge={data ? fmtBytes(data.length) : "Empty"} state={tooBig ? "no" : data ? "ok" : undefined}>
                 <div className="seg" role="tablist" aria-label="Kind of data" style={{ "--seg-index": MODES.indexOf(mode), "--seg-count": MODES.length } as React.CSSProperties}>
                     <span className="seg-thumb" aria-hidden="true" />
                     {MODES.map((m) => (
@@ -241,27 +243,61 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
                     </p>
                 )}
                 {tooBig && <p className="error">That's over the 10 MB limit for one account. Pick something smaller.</p>}
-            </li>
+            </Card>
 
-            <li className={`step ${data && !tooBig && preview ? "done" : ""}`}>
-                <h3>Review</h3>
-                {data && !tooBig ? (
-                    <dl className="review">
-                        <dt>Program</dt><dd>{kind}</dd>
-                        <dt>Buffer</dt><dd>{preview ? <code>{preview.address}</code> : "known once a wallet is connected"}</dd>
-                        <dt>Data</dt><dd>{fmtBytes(data.length)}</dd>
-                        <dt>Sent as</dt><dd>{plural(shardCount, "transaction")}, {plural(approvals, "wallet approval")}</dd>
-                        <dt>Deposit</dt><dd>{rent === null ? "shown once a wallet is connected" : <><b>{sol(rent)}</b>, back when you close the buffer</>}</dd>
-                        {fees > 0n && <><dt>Fees</dt><dd>about {sol(fees)}</dd></>}
-                    </dl>
+            <Card title="Review" text="What will be sent and what it costs, before you sign." badge={!data || tooBig ? "Pending" : preview ? "Ready" : "Needs a wallet"} state={data && !tooBig && preview ? "ok" : undefined}>
+                {!data || tooBig ? (
+                    <p className="hint">Add some data first.</p>
+                ) : !preview ? (
+                    <p className="hint">
+                        {fmtBytes(data.length)} in about {plural(shardCount, "transaction")}. Connect a wallet to see the buffer's address, each transaction and the exact cost.
+                    </p>
                 ) : (
-                    <p className="hint">What will be sent, and what it costs, shows here.</p>
+                    <div className="review">
+                        <div>
+                            <h4>What gets sent</h4>
+                            <p className="review-to">
+                                {fmtBytes(data.length)} to <code title={preview.address}>{preview.address}</code> on {cluster.name}, in {plural(sends.length, "transaction")} and{" "}
+                                {plural(approvals, "wallet approval")}.
+                            </p>
+                            <ol className="sends">
+                                {shown.map((row, i) =>
+                                    row ? (
+                                        <li key={i}>
+                                            <span>{row.n}</span>
+                                            <span>{row.n === 1 ? "Create the buffer, write" : "Write"}</span>
+                                            <b>{fmtBytes(row.bytes)}</b>
+                                        </li>
+                                    ) : (
+                                        <li key={i} className="more">
+                                            <span>…</span>
+                                            <span>{sends.length - 4} more writes like these</span>
+                                        </li>
+                                    ),
+                                )}
+                            </ol>
+                        </div>
+                        <div>
+                            <h4>What it costs</h4>
+                            <dl className="receipt">
+                                <dt>Deposit, held while the buffer is open</dt><dd>{sol(preview.deposit)}</dd>
+                                <dt>Network fees</dt><dd>{sol(fees)}</dd>
+                                <dt>Leaves your wallet now</dt><dd>{sol(preview.deposit + fees)}</dd>
+                                <dt>Comes back when you close it</dt><dd>{sol(preview.deposit)}</dd>
+                                <dt className="total">You pay</dt><dd className="total">{sol(fees)}</dd>
+                            </dl>
+                        </div>
+                    </div>
                 )}
                 {data && signer && version !== 1 && <p className="hint">Your wallet can't sign the newer, larger transactions, so this takes more of them.</p>}
-            </li>
+            </Card>
 
-            <li className={`step ${phase === "done" || phase === "closing" || phase === "closed" ? "done" : ""}`}>
-                <h3>Write</h3>
+            <Card
+                title={phase === "done" || phase === "closing" ? "Written" : phase === "closed" ? "Closed" : "Write"}
+                text={phase === "done" || phase === "closing" ? "Your data is onchain. Pass the buffer to your program, then close it." : "Your wallet signs, the chunks land, and every byte is checked."}
+                badge={phase === "done" || phase === "closing" || phase === "closed" ? "Success" : busy ? "Working" : phase === "missing" ? "Incomplete" : canUpload ? "Ready" : "Pending"}
+                state={phase === "done" || phase === "closing" || phase === "closed" ? "ok" : busy ? "busy" : phase === "missing" ? "no" : undefined}
+            >
                 {started && (
                     <div className="cells" role="img" aria-label={`${landed} of ${cells.length} chunks onchain`}>
                         {display.map((c, i) => <i key={i} className={`c-${c}`} />)}
@@ -293,10 +329,6 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
                     {phase === "closed" && <p className="status ok">Closed. Your deposit is back in your wallet.</p>}
                     {error && <p className="error" role="alert">{error}</p>}
                 </div>
-            </li>
-
-            <li className="step">
-                <h3>Use it in your program</h3>
                 {(phase === "done" || phase === "closing") && buffer ? (
                     <div className="use">
                         <p>Pass this address to your program as an account.</p>
@@ -320,10 +352,10 @@ export function Uploader({ start = 0, kind, cluster, rpc, signer, programAddress
                 ) : phase === "closed" ? (
                     <div className="row"><button type="button" className="btn" onClick={reset}>Store something else</button></div>
                 ) : (
-                    <p className="hint">You'll get the buffer's address here, to pass to your program.</p>
+                    null
                 )}
-            </li>
-        </ol>
+            </Card>
+        </>
     );
 }
 

@@ -4,8 +4,9 @@ import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
 import { CLUSTERS, isExecutable, type BatchSigner, type ClusterId } from "./solana";
 import { SigmaPanel } from "./Sigma";
 import { Uploader } from "./Uploader";
-import { WalletControl, short } from "./wallet";
+import { WalletControl } from "./wallet";
 import { Buffers } from "./Buffers";
+import { Card } from "./Card";
 import { Footer } from "./Footer";
 import { PixelIcon } from "./Pixel";
 import { PermissionSwitch } from "./Permission";
@@ -26,7 +27,7 @@ const remember = (name: string, value: string | null) => {
     history.replaceState(null, "", url);
 };
 
-/** One flow, top to bottom: pick a program, check you can use it, give it data, review, write, use it. */
+/** One flow, top to bottom, a card per stage: program, data, review, write. */
 export function Create() {
     const [variant, setVariant] = useState<Variant>(() => (query().get("program") === "sigmabuffer" ? "sigma" : "nano"));
     const [clusterId, setClusterId] = useState<ClusterId>(initialCluster);
@@ -61,22 +62,8 @@ export function Create() {
     const onResult = useCallback(() => setRefresh((n) => n + 1), []);
 
     const nano = variant === "nano";
-    const programReady = nano ? nanoLive === true : !!sigmaProgram;
-    const checks: { ok: boolean | null; text: React.ReactNode }[] = [
-        {
-            ok: nano ? nanoLive : sigmaProgram ? true : null,
-            text: nano
-                ? nanoLive === null
-                    ? `Looking for nanobuffer on ${cluster.name}…`
-                    : nanoLive
-                      ? `nanobuffer is live on ${cluster.name}.`
-                      : `nanobuffer isn't on ${cluster.name} yet. Pick another network.`
-                : sigmaProgram
-                  ? <>Your program <code>{short(sigmaProgram)}</code> is live on {cluster.name}.</>
-                  : "Your own program: you deploy it in the next step.",
-        },
-        { ok: signer ? true : null, text: signer ? <>Wallet <code>{short(signer.address)}</code> signs and pays.</> : "No wallet connected yet." },
-    ];
+    // Said only when it matters: the shared program isn't on this network.
+    const missing = nano && nanoLive === false;
 
     return (
         <>
@@ -101,45 +88,47 @@ export function Create() {
                     </p>
                 </header>
 
-                <div className="panel">
-                    <ol className="steps steps-open" aria-label="Set up">
-                        <li className="step done">
-                            <h3>Program</h3>
-                            <PermissionSwitch variant={variant} onChange={pick} />
-                        </li>
-                        <li className={`step ${programReady && signer ? "done" : ""}`}>
-                            <h3>Checks</h3>
-                            <label className="cluster">
-                                <span className="sr">Network</span>
+                {missing && (
+                    <div className="banner no" role="alert">
+                        <b>nanobuffer isn't on {cluster.name} yet</b>
+                        <span>Pick another network below, or use sigmabuffer, which you deploy yourself.</span>
+                    </div>
+                )}
+
+                <Card title="Program" text="Who is allowed to write: any wallet, or one key only." badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
+                    <PermissionSwitch variant={variant} onChange={pick} />
+                    <div className="fields">
+                        <label>
+                            <span>Network</span>
+                            <span className="cluster">
                                 <select value={clusterId} onChange={(e) => changeCluster(e.target.value as ClusterId)}>
                                     {Object.values(CLUSTERS).map((c) => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
                                 </select>
-                            </label>
-                            <ul className="checks" aria-live="polite">
-                                {checks.map((c, i) => (
-                                    <li key={i} className={c.ok ? "ok" : c.ok === false ? "no" : ""}>{c.text}</li>
-                                ))}
-                            </ul>
-                        </li>
-                    </ol>
-                    {nano ? (
-                        <Uploader
-                            start={2}
-                            kind="nanobuffer"
-                            cluster={cluster}
-                            rpc={rpc}
-                            signer={signer}
-                            programAddress={NANOBUFFER_PROGRAM_ADDRESS}
-                            blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network above.` : undefined}
-                            onConnect={connect}
-                            onResult={onResult}
-                        />
-                    ) : (
-                        <SigmaPanel cluster={cluster} rpc={rpc} signer={signer} onConnect={connect} onProgram={setSigmaProgram} onResult={onResult} />
-                    )}
-                </div>
+                            </span>
+                        </label>
+                        <label>
+                            <span>Wallet, which signs and pays</span>
+                            <input className="field mono" readOnly disabled value={signer?.address ?? ""} placeholder="Connect a wallet in the header" />
+                        </label>
+                    </div>
+                </Card>
+
+                {nano ? (
+                    <Uploader
+                        kind="nanobuffer"
+                        cluster={cluster}
+                        rpc={rpc}
+                        signer={signer}
+                        programAddress={NANOBUFFER_PROGRAM_ADDRESS}
+                        blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network above.` : undefined}
+                        onConnect={connect}
+                        onResult={onResult}
+                    />
+                ) : (
+                    <SigmaPanel cluster={cluster} rpc={rpc} signer={signer} onConnect={connect} onProgram={setSigmaProgram} onResult={onResult} />
+                )}
 
                 {(nano ? nanoLive !== false : !!sigmaProgram) && (
                     <Buffers variant={variant} cluster={cluster} rpc={rpc} signer={signer} program={nano ? NANOBUFFER_PROGRAM_ADDRESS : sigmaProgram} refresh={refresh} />

@@ -4,6 +4,7 @@ import { getProgramDataAddress } from "@sdk/loader";
 import { SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
 import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { Card } from "./Card";
 import { Uploader, type UploaderProps } from "./Uploader";
 import { short } from "./wallet";
 
@@ -116,10 +117,9 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
     const foundWriter = found?.info?.writer ?? null;
 
     return (
-        <div className="sigma">
-            <ol className="steps steps-open" aria-label="Your program" style={{ counterReset: "step 2" }}>
-            <li className={`step deploy ${found ? "done" : ""}`}>
-                <h3>Your program</h3>
+        <>
+            <Card title="Your program" text="Your own copy, with the one key that can write compiled in. Built in your browser, deployed from your wallet." badge={found ? "Deployed" : deploying ? "Deploying" : "Pending"} state={found ? "ok" : deploying ? "busy" : undefined}>
+                <div className="deploy">
                 {!signer ? (
                     <>
                         <p>Connect the wallet that will deploy the program and pay its deposit. You choose who can write to it next.</p>
@@ -196,11 +196,10 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                     </>
                 )}
                 {error && <p className="error" role="alert">{error}</p>}
-            </li>
-            </ol>
+                </div>
+            </Card>
 
             <Uploader
-                start={3}
                 kind="sigmabuffer"
                 cluster={cluster}
                 rpc={rpc}
@@ -210,6 +209,6 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                 onConnect={onConnect}
                 onResult={onResult}
             />
-        </div>
+        </>
     );
 }
