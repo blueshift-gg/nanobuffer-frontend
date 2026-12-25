@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction } from "@solana/kit";
 import { MAX_ACCOUNT_SIZE, getBufferAddress, randomSeed, rentExemption, sha256, toHex, type BufferPlanner, type BufferPlannerOptions, type TransactionPlan } from "@sdk";
 import {
+    errorMessage,
     land,
     REBROADCAST_MS,
     explorerUrl,
@@ -282,8 +283,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     }
 
     function fail(e: unknown, back?: Phase) {
-        const message = (e as Error)?.message ?? String(e);
-        setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing more was sent." : message);
+        setError(errorMessage(e, "You declined in your wallet. Nothing more was sent."));
         setCells((prev) => prev.map((c) => (c === "sent" ? "failed" : c)));
         // Once the buffer exists, what landed stays: offer to resend the rest.
         setPhase(back ?? (plannerRef.current && buffer ? "missing" : "ready"));

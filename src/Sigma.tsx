@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { address, isAddress, type Address } from "@solana/kit";
 import { getSigmaBufferDeployment, LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption, SigmaBuffer, type BufferPlannerOptions } from "@sdk";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
-import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { errorMessage, explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Uploader, type UploaderProps } from "./Uploader";
 import { short } from "./wallet";
 
@@ -92,6 +92,8 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                 rent: rentExemption,
                 immutable,
             });
+            const { value: balance } = await rpc.getBalance(signer.address, { commitment: "confirmed" }).send();
+            if (balance < cost) throw new Error(`Deploying needs about ${sol(cost)}, and this wallet has ${sol(balance)} on ${cluster.name}.`);
             setDeploying("Approve the deploy in your wallet.");
             const signed = await signBatch(rpc, signer, d.transactions, []);
             setDeploying("Deploying it…");
@@ -99,8 +101,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             setDeploying("");
             keep({ program: d.programAddress, info: { programData: d.programDataAddress, writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
         } catch (e) {
-            const message = (e as Error)?.message ?? String(e);
-            setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing was deployed." : message);
+            setError(errorMessage(e, "You declined in your wallet. Nothing was deployed."));
             setDeploying("");
         }
     }

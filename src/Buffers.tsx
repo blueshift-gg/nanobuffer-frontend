@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { address, getAddressDecoder, isAddress, type Address } from "@solana/kit";
 import { NANOBUFFER_PROGRAM_ADDRESS, getCloseInstruction, getSigmaCloseInstruction, sha256, toHex } from "@sdk";
 import { listBuffers, type BufferEntry } from "./accounts";
-import { bestVersion, explorerUrl, getAccountBytes, land, signBatch, sol, withLimits, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { errorMessage, bestVersion, explorerUrl, getAccountBytes, land, signBatch, sol, withLimits, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { fmtBytes } from "./Uploader";
 import { short } from "./wallet";
 import type { Variant } from "./Code";
@@ -72,8 +72,7 @@ export function Buffers({ variant, cluster, rpc, signer, program, refresh }: Pro
                 ),
             );
         } catch (e) {
-            const message = (e as Error)?.message ?? String(e);
-            setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing was closed." : message);
+            setError(errorMessage(e, "You declined in your wallet. Nothing was closed."));
         } finally {
             setClosing(new Set());
             setTick((t) => t + 1);

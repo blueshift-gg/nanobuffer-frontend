@@ -15,6 +15,8 @@ import {
     type KeyPairSigner,
     type Signature,
     type Transaction,
+    isSolanaError,
+    SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
 } from "@solana/kit";
 import { NANOBUFFER_ERRORS, getSetComputeUnitLimitInstruction, getSetLoadedAccountsDataSizeLimitInstruction, type TransactionVersion, type V1TransactionConfig } from "@sdk";
 
@@ -133,6 +135,25 @@ export async function signBatch(
         );
     }
     return { transactions: signed, lastValidBlockHeight: blockhash.lastValidBlockHeight };
+}
+
+/**
+ * Any error as one plain sentence: the wallet declining, the RPC refusing or
+ * rate-limiting (Kit reports those as numbered HTTP transport errors), or else
+ * the error's own message. `declined` is what to say if the wallet said no.
+ */
+export function errorMessage(e: unknown, declined: string): string {
+    if (isSolanaError(e, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
+        const status = e.context.statusCode;
+        if (status === 429) return "The network's RPC is rate-limiting this site. Wait a moment and try again.";
+        if (status === 401 || status === 403)
+            return `The network's RPC refused the request (HTTP ${status}). Public endpoints often block websites; this site needs its own RPC for this network.`;
+        return `The network's RPC answered with an error (HTTP ${status}). Try again in a moment.`;
+    }
+    const message = (e as Error)?.message ?? String(e);
+    if (/reject|denied|cancel/i.test(message)) return declined;
+    if (/failed to fetch|networkerror|load failed/i.test(message)) return "Couldn't reach the network's RPC. Check your connection and try again.";
+    return message;
 }
 
 export async function sendRaw(rpc: Rpc, tx: Transaction): Promise<Signature> {
