@@ -23,6 +23,7 @@ function remembered(cluster: Cluster, wallet: string): Address | null {
 }
 
 interface SigmaProps {
+    side: HTMLElement | null;
     cluster: Cluster;
     rpc: Rpc;
     signer: BatchSigner | null;
@@ -34,7 +35,7 @@ interface SigmaProps {
 
 type Found = { program: Address; info: SigmaProgramInfo | null };
 
-export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResult }: SigmaProps) {
+export function SigmaPanel({ cluster, rpc, signer, side, onConnect, onProgram, onResult }: SigmaProps) {
     const [found, setFoundState] = useState<Found | null>(null);
     const wallet = signer?.address ?? null;
     const canWrite = !!found && !!wallet && found.info?.writer === wallet;
@@ -206,6 +207,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                 signer={signer}
                 programAddress={canWrite ? found!.program : null}
                 blocked={canWrite ? undefined : found ? "This wallet can't write to that program." : "Deploy your program first."}
+                side={side}
                 onConnect={onConnect}
                 onResult={onResult}
             />

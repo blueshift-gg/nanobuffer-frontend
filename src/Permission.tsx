@@ -39,7 +39,7 @@ export function PermissionSwitch({ variant, onChange }: { variant: Variant; onCh
                     const on = o.variant === variant;
                     return (
                         <button key={o.variant} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} data-v={o.variant} className={`perm-opt${on ? " on" : ""}`} onClick={() => onChange(o.variant)}>
-                            <PixelIcon key={on ? "on" : "off"} name={o.variant} size={24} animate={on} />
+                            <PixelIcon key={on ? "on" : "off"} name={o.variant} size={18} animate={on} />
                             <span className="perm-text">
                                 <span className="perm-name">{o.name}</span>
                                 <span className="perm-label">{o.label}</span>

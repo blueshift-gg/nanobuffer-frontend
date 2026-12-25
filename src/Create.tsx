@@ -35,6 +35,7 @@ export function Create() {
     const [nanoLive, setNanoLive] = useState<boolean | null>(null);
     const [sigmaProgram, setSigmaProgram] = useState<Address | null>(null);
     const [refresh, setRefresh] = useState(0);
+    const [side, setSide] = useState<HTMLElement | null>(null);
     const cluster = CLUSTERS[clusterId];
     const rpc = useMemo(() => createSolanaRpc(cluster.url), [cluster]);
 
@@ -76,6 +77,9 @@ export function Create() {
                     <p className="lede">An account your program reads. Close it to get the deposit back.</p>
                 </header>
 
+                <div className="create-grid">
+                <div className="create-main">
+
                 {missing && (
                     <div className="banner no" role="alert">
                         <b>nanobuffer isn't on {cluster.name} yet</b>
@@ -111,13 +115,17 @@ export function Create() {
                         rpc={rpc}
                         signer={signer}
                         programAddress={NANOBUFFER_PROGRAM_ADDRESS}
+                        side={side}
                         blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network above.` : undefined}
                         onConnect={connect}
                         onResult={onResult}
                     />
                 ) : (
-                    <SigmaPanel cluster={cluster} rpc={rpc} signer={signer} onConnect={connect} onProgram={setSigmaProgram} onResult={onResult} />
+                    <SigmaPanel cluster={cluster} rpc={rpc} signer={signer} side={side} onConnect={connect} onProgram={setSigmaProgram} onResult={onResult} />
                 )}
+                </div>
+                <aside className="create-side" ref={setSide} aria-label="Review and write" />
+                </div>
 
                 {(nano ? nanoLive !== false : !!sigmaProgram) && (
                     <Buffers variant={variant} cluster={cluster} rpc={rpc} signer={signer} program={nano ? NANOBUFFER_PROGRAM_ADDRESS : sigmaProgram} refresh={refresh} />

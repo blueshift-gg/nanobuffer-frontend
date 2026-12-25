@@ -1,5 +1,6 @@
 import { fmtBytes } from "./solana";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Address, Transaction, TransactionSigner } from "@solana/kit";
 import { NanoBuffer, type WritePlan } from "@sdk";
 import { Card } from "./Card";
@@ -39,13 +40,15 @@ export interface UploaderProps {
     programAddress: Address | null;
     /** Why writing isn't possible yet, if it isn't. */
     blocked?: string;
+    /** Where the review and the write button go: the column beside the form. */
+    side: HTMLElement | null;
     /** Opens the wallet picker. */
     onConnect: () => void;
     /** A buffer was created, filled and checked (with its data), or closed (null). */
     onResult?: (result: { address: Address; data: Uint8Array } | null) => void;
 }
 
-export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
+export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, side, onConnect, onResult }: UploaderProps) {
     const header = kind === "nanobuffer" ? 32 : 0;
     const [data, setData] = useState<Uint8Array | null>(null);
     const [name, setName] = useState("");
@@ -251,6 +254,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 {tooBig && <p className="error">That's over the 10 MB limit for one account. Pick something smaller.</p>}
             </Card>
 
+            {side && createPortal(<>
             <Card title="Review" text="The account this creates." badge={!data || tooBig ? "Pending" : preview ? "Ready" : "Needs a wallet"} state={data && !tooBig && preview ? "ok" : undefined}>
                 {data && !tooBig && (
                     <div className="tiles">
@@ -262,7 +266,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                             ["sha256 of the data", digest],
                             ["Deposit, back on close", rent === null ? "" : sol(rent)],
                         ].filter(([, value]) => value).map(([label, value]) => (
-                            <div className="tile" key={label}>
+                            <div className={`tile${label.startsWith("Deposit") ? " total" : ""}`} key={label}>
                                 <span>{label}</span>
                                 <b title={value}>{value}</b>
                             </div>
@@ -324,6 +328,7 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                 )}
                 {phase === "closed" && <div className="row"><button type="button" className="btn" onClick={reset}>Create another</button></div>}
             </Card>
+            </>, side)}
         </>
     );
 }

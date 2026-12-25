@@ -175,26 +175,35 @@ await nano
 
                     <section id="typescript">
                         <h2>In your client</h2>
+                        <dl className="doc-api">
+                            {[
+                                ["nano.write(data, (data) => instructions)", "Runs your instructions with the data: inline if it fits, through a buffer if not. Resolves to your transaction's signature."],
+                                ["nano.write(data, { seed })", "Writes a buffer that stays open, at a fixed address. Resolves to the buffer."],
+                                ["nano.close(buffer)", "Closes a buffer and returns its deposit."],
+                                ["nano.assign(buffer, newAuthority)", "Hands a buffer to another key."],
+                                ["nano.read(address)", "The data, or null. Sends nothing."],
+                                ["nano.list(authority)", "Open buffers and their deposits. Sends nothing."],
+                            ].map(([call, does]) => (
+                                <div key={call}><dt><code>{call}</code></dt><dd>{does}</dd></div>
+                            ))}
+                        </dl>
+                        <p>
+                            End a write or a close with <code>.send([signer])</code>. To send it yourself, take <code>.transactions([signer])</code>, ready to sign, or{" "}
+                            <code>.instructions([signer])</code>: one array per transaction, already cut to fill it. An assign is a single one:{" "}
+                            <code>.transaction([signer])</code> or <code>.instruction([signer])</code>.
+                        </p>
+                        <h3>Options</h3>
                         <Table
-                            head={["Call", ".send([signer]) resolves to", "Or take it as"]}
+                            head={["Option", "Default", "What it does"]}
                             rows={[
-                                [<code>{"nano.write(data, (data) => instructions)"}</code>, "your transaction's signature", <code>.transactions([signer]), .instructions([signer])</code>],
-                                [<code>{"nano.write(data, { seed })"}</code>, "the buffer, which stays open", <code>.transactions([signer]), .instructions([signer])</code>],
-                                [<code>nano.close(buffer)</code>, "", <code>.transactions([signer]), .instructions([signer])</code>],
-                                [<code>nano.assign(buffer, newAuthority)</code>, "", <code>.transaction([signer]), .instruction([signer])</code>],
-                                [<code>nano.read(address)</code>, "the data, or null (no .send)", ""],
-                                [<code>nano.list(authority)</code>, "open buffers and their deposits (no .send)", ""],
+                                [<code>rpc</code>, "", "Your Solana RPC, from @solana/kit."],
+                                [<code>version</code>, <code>1</code>, <>Transaction version. Use <code>0</code> for wallets that can't sign version 1.</>],
+                                [<code>concurrency</code>, <code>10</code>, "Transactions in flight at once."],
+                                [<code>transport</code>, "", <>In place of <code>rpc</code>, for web3.js or any other sender: <a className="link" href={`${REPO}/blob/master/examples/ts/web3js.ts`} target="_blank" rel="noopener">web3js.ts</a>.</>],
                             ]}
                         />
                         <p>
-                            Every operation comes as transactions, ready to sign, or as bare instructions for your own. A write's instructions are one array per transaction,
-                            already cut to fill it.
-                        </p>
-                        <p>
-                            Options: <code>rpc</code>, <code>version</code> (<code>1</code> by default, <code>0</code> for wallets that can't sign version 1) and{" "}
-                            <code>concurrency</code> (10). For web3.js or any other sender, pass <code>transport</code> in place of <code>rpc</code>:{" "}
-                            <a className="link" href={`${REPO}/blob/master/examples/ts/web3js.ts`} target="_blank" rel="noopener">web3js.ts</a>. Sending the transactions yourself:{" "}
-                            <a className="link" href={`${REPO}/blob/master/examples/ts/plan.ts`} target="_blank" rel="noopener">plan.ts</a>.
+                            Sending the transactions yourself: <a className="link" href={`${REPO}/blob/master/examples/ts/plan.ts`} target="_blank" rel="noopener">plan.ts</a>.
                         </p>
                         <h3>If it fails, run the same call again</h3>
                         <p>
