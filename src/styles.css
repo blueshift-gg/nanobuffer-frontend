@@ -445,28 +445,11 @@ body { overflow-x: clip; }
 .how p { color: var(--muted); font-size: var(--t-sm); }
 .how pre { margin: 0; padding: 0.75rem 0.9rem; border-radius: calc(var(--radius) - 4px); background: var(--bg); overflow-x: auto; font: 0.8125rem/1.6 var(--mono); border: 1px solid var(--line); }
 .how pre code { font-size: inherit; overflow-wrap: normal; }
-.compare-wrap { overflow-x: auto; }
-.compare { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: var(--t-sm); }
-.compare th, .compare td { text-align: left; vertical-align: top; padding: 0.75rem 1.25rem 0.75rem 0; border-bottom: 1px solid var(--line); }
-.compare thead th, .compare thead td { padding-top: 0; }
-.compare tbody th { color: var(--muted); font-weight: 400; width: 26%; }
-.compare thead th { font: 600 1.125rem var(--display); }
-.compare thead th .pixel { vertical-align: -2px; margin-right: 0.35rem; }
-.compare .c-nano .pixel { color: var(--cyan); }
-.compare .c-sigma .pixel { color: var(--magenta); }
-.compare code { font-size: 0.8125rem; }
-.compare.pick-nano .c-sigma, .compare.pick-sigma .c-nano { color: var(--muted); }
-.compare.pick-nano thead .c-nano, .compare.pick-sigma thead .c-sigma { box-shadow: inset 0 -2px 0 var(--accent); }
 .rail .lede { max-width: 40rem; }
 .how li { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 0.4rem 3rem; padding: 1.5rem 0; }
 @media (max-width: 760px) {
     .how li { grid-template-columns: 1fr; gap: 0.75rem; }
     .how pre { font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .compare { min-width: 0; font-size: 0.9375rem; }
-    .compare.pick-nano .c-sigma, .compare.pick-sigma .c-nano { display: none; }
-    .compare th, .compare td { padding-right: 0.6rem; }
-    .compare tbody th { width: 34%; }
-    .compare code { font-size: 0.75rem; }
 }
 
 /* ---------------------------------------------------------------- polish */
@@ -511,13 +494,6 @@ body { overflow-x: clip; }
 .code-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--line); color: var(--muted); font: 0.75rem var(--mono); }
 .how .code-win pre { border: 0; border-radius: 0; background: none; padding: 1rem; font-size: 0.875rem; line-height: 1.7; }
 
-.compare th, .compare td { padding: 0.9rem 1.25rem; }
-.compare tbody th, .compare thead td { padding-left: 0; }
-.compare td.c-nano, .compare td.c-sigma, .compare thead th { transition: background-color 200ms, color 200ms; }
-.compare.pick-nano .c-nano, .compare.pick-sigma .c-sigma { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.compare thead th { padding-top: 0.9rem; }
-.compare.pick-nano thead .c-nano, .compare.pick-sigma thead .c-sigma { box-shadow: inset 0 2px 0 var(--accent); }
-.compare tbody tr:last-child > * { border-bottom: 0; }
 
 .btn-go { box-shadow: 0 0 0 0 transparent; }
 .btn-go:hover:not(:disabled) { box-shadow: 0 8px 30px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
@@ -531,7 +507,31 @@ body { overflow-x: clip; }
     .numbers > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
     .numbers dd { font-size: 1.75rem; min-width: 5.5ch; }
     .how .code-win pre { font-size: 0.75rem; }
-    .compare th, .compare td { padding: 0.75rem 0.75rem; }
     .stage { background: none; }
     .stage::before { display: none; }
+}
+
+/* ---------------------------------------------------------------- compare */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.compare-card { display: grid; align-content: start; gap: 0.35rem; padding: 1.5rem; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color 200ms, background-color 200ms, opacity 200ms; }
+.compare-card:not(.on) { opacity: 0.6; }
+.compare-card:hover { opacity: 1; }
+.compare-card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--raised)); }
+.compare-name { display: flex; align-items: center; gap: 0.5rem; font: 600 1.25rem var(--display); }
+.compare-name .pixel { color: var(--accent); }
+.compare-line { color: var(--muted); font-size: var(--t-sm); }
+.compare-card dl { margin: 1rem 0 0; display: grid; }
+.compare-card dl > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 1rem; align-items: center; height: 2.75rem; border-top: 1px solid var(--line); font-size: 0.9375rem; }
+.compare-card dt { color: var(--muted); }
+.compare-card dd { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+    .compare { grid-template-columns: 1fr; }
+    .compare-card { padding: 1.1rem; }
+    .compare-card dl > div { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 0.6rem; font-size: 0.875rem; }
+}
+.page-nano { --accent: var(--cyan); }
+/* Every step is the same height, so the three code windows line up. */
+@media (min-width: 761px) {
+    .how .code-win { display: grid; grid-template-rows: auto 1fr; min-height: 10.5rem; }
+    .how .code-win pre { align-self: center; }
 }

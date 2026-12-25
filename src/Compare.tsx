@@ -4,40 +4,29 @@ import { PixelIcon } from "./Pixel";
 import { sol } from "./solana";
 import type { Variant } from "./Code";
 
+const ROWS = ["Who can write", "Program", "Account holds", "Your program checks", "Setup", "Program size", "Per write"];
+
 /** nanobuffer and sigmabuffer side by side: the facts that decide between them. */
-export function Compare({ variant }: { variant: Variant }) {
+export function Compare({ variant, onPick }: { variant: Variant; onPick: (v: Variant) => void }) {
     const nano = metrics("nano");
     const sigma = metrics("sigma");
-    const rows: [string, React.ReactNode, React.ReactNode][] = [
-        ["Access", "Any wallet; each buffer is writable only by the wallet that made it", "Only the key compiled into your program"],
-        ["Program", "One shared program", "Your own copy"],
-        ["Buffer", "32-byte authority, then your data", "Just your data"],
-        ["Your program checks", "The bytes themselves", "That your program owns the account"],
-        ["Setup", "None", `One deploy, about ${sol(SIGMABUFFER_DEPOSIT)}, mostly a deposit`],
-        ["Program size", `${nano.bytes} bytes`, `${sigma.bytes} bytes`],
-        ["Per write", nano.units, sigma.units],
-        ["In code", <code>new NanoBuffer(options)</code>, <code>new SigmaBuffer(program, options)</code>],
+    const cards: [Variant, string, string, string[]][] = [
+        ["nano", "nanobuffer", "Shared. Nothing to deploy.", ["Any wallet, its own buffers", "One shared program", "32-byte authority + data", "The bytes", "None", `${nano.bytes} bytes`, nano.units]],
+        ["sigma", "sigmabuffer", "Yours. One key writes.", ["One key, compiled in", "Your own copy", "Just your data", "The account's owner", `One deploy, ${sol(SIGMABUFFER_DEPOSIT)}`, `${sigma.bytes} bytes`, sigma.units]],
     ];
     return (
-        <div className="compare-wrap">
-            <table className={`compare pick-${variant}`}>
-                <thead>
-                    <tr>
-                        <td />
-                        <th scope="col" className="c-nano"><PixelIcon name="nano" size={16} /> nanobuffer</th>
-                        <th scope="col" className="c-sigma"><PixelIcon name="sigma" size={16} /> sigmabuffer</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(([label, a, b]) => (
-                        <tr key={label}>
-                            <th scope="row">{label}</th>
-                            <td className="c-nano">{a}</td>
-                            <td className="c-sigma">{b}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+        <div className="compare">
+            {cards.map(([v, name, line, values]) => (
+                <button key={v} type="button" className={`compare-card page-${v}${v === variant ? " on" : ""}`} aria-pressed={v === variant} onClick={() => onPick(v)}>
+                    <span className="compare-name"><PixelIcon name={v} size={18} /> {name}</span>
+                    <span className="compare-line">{line}</span>
+                    <dl>
+                        {ROWS.map((label, i) => (
+                            <div key={label}><dt>{label}</dt><dd>{values[i]}</dd></div>
+                        ))}
+                    </dl>
+                </button>
+            ))}
         </div>
     );
 }

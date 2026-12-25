@@ -52,7 +52,7 @@ export function App() {
                         <h2 id="compare-title">Which program</h2>
                         <p className="lede">Same buffers. The difference is who can write them.</p>
                     </header>
-                    <Compare variant={variant} />
+                    <Compare variant={variant} onPick={setVariant} />
                 </section>
 
                 <section className="section" id="install" aria-labelledby="install-title">
