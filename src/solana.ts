@@ -18,7 +18,7 @@ import {
     type TransactionMessage,
     type TransactionVersion,
 } from "@solana/kit";
-import { NANOBUFFER_ERRORS, type UploadTransaction } from "@sdk";
+import { NANOBUFFER_ERRORS, type BufferTransaction } from "@sdk";
 
 export type ClusterId = "mainnet" | "devnet" | "localnet";
 
@@ -84,9 +84,9 @@ export function keypairBatchSigner(signer: KeyPairSigner, label: string): BatchS
 export const bestVersion = (signer: BatchSigner): 0 | 1 => (signer.versions.includes(1) ? 1 : 0);
 
 /** Bare instructions, or a message that already has its fee payer and limits. */
-export type TransactionInput = Instruction[] | UploadTransaction;
+export type TransactionInput = Instruction[] | BufferTransaction;
 
-const messageFor = (payer: Address, instructions: Instruction[], version: 0 | 1): UploadTransaction =>
+const messageFor = (payer: Address, instructions: Instruction[], version: 0 | 1): BufferTransaction =>
     setTransactionMessageFeePayer(payer, appendTransactionMessageInstructions(instructions, createTransactionMessage({ version }) as TransactionMessage));
 
 export interface SignedBatch {
@@ -203,7 +203,7 @@ export async function isExecutable(rpc: Rpc, address: Address): Promise<boolean>
 }
 
 /** A transaction no plan built (closes), with explicit compute and loaded-data limits. */
-export function withLimits(payer: Address, instructions: Instruction[], version: 0 | 1, units: number, loadedBytes: number): UploadTransaction {
+export function withLimits(payer: Address, instructions: Instruction[], version: 0 | 1, units: number, loadedBytes: number): BufferTransaction {
     const page = 32 * 1024;
     const loaded = Math.min(64 * 1024 * 1024, Math.ceil((loadedBytes + 64 * 1024) / page) * page);
     return setTransactionMessageLoadedAccountsDataSizeLimit(loaded, setTransactionMessageComputeUnitLimit(units, messageFor(payer, instructions, version)));

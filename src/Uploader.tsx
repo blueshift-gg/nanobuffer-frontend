@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Address, Transaction } from "@solana/kit";
-import { closeBuffers, planUpload, publish, type KitClient, type UploadPlan, type UploadTransaction } from "@sdk";
+import type { Address, Transaction, TransactionSigner } from "@solana/kit";
+import { NanoBuffer, type WritePlan } from "@sdk";
+import { SigmaBuffer } from "@sdk/sigma";
 import {
-    land,
     explorerUrl,
     getAccountBytes,
     bestVersion,
     sha256,
-    signBatch,
     sol,
     toHex,
     type BatchSigner,
@@ -16,7 +15,7 @@ import {
     type Rpc,
 } from "./solana";
 
-type Planner = UploadPlan;
+type Planner = WritePlan & { address: Address };
 /** Largest account the runtime allows. */
 const MAX_ACCOUNT_SIZE = 10 * 1024 * 1024;
 type CellState = "todo" | "sent" | "landed" | "failed";
@@ -65,20 +64,21 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const busy = phase === "signing" || phase === "creating" || phase === "writing" || phase === "verifying" || phase === "closing";
 
     // The plan for this data and wallet: its buffer address, deposit and transactions.
-    const options = useMemo(
-        () => (signer && programAddress ? { authority: signer.address, program: programAddress, version, computeUnitPrice: priority } : null),
-        [signer, programAddress, priority, version],
-    );
+    const buffers = useMemo(() => {
+        if (!programAddress) return null;
+        const options = { rpc, version, unitPrice: priority, concurrency: IN_FLIGHT };
+        return kind === "nanobuffer" ? new NanoBuffer(options) : new SigmaBuffer(programAddress, options);
+    }, [rpc, kind, programAddress, priority, version]);
     const [preview, setPreview] = useState<Planner | null>(null);
     useEffect(() => {
         setPreview(null);
-        if (!data || !options) return;
+        if (!data || !buffers || !signer) return;
         let live = true;
-        planUpload(data, options).then((p) => live && setPreview(p), () => {});
+        buffers.write(data).transactions([signer.address]).then((p) => live && setPreview(p as Planner), () => {});
         return () => { live = false; };
-    }, [data, options]);
+    }, [data, buffers, signer?.address]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const shardCount = preview?.writes.length ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
+    const shardCount = preview?.chunks ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
     const tooBig = data ? data.length + header > MAX_ACCOUNT_SIZE : false;
     const rent = preview?.deposit ?? null;
 
@@ -115,14 +115,11 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
         else clear();
     }, [mode, text, editable]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const fees = preview ? BigInt(preview.writes.length + 1) * 5000n : 0n;
-    /**
-     * A Kit-shaped client over the connected wallet. The SDK hands each batch
-     * to the signer in one call, so the wallet asks once per batch.
-     */
-    const client = useMemo<KitClient | null>(() => {
+    const fees = preview ? BigInt(preview.chunks + 1) * 5000n : 0n;
+    /** The connected wallet as a Kit signer. The SDK hands it each batch in one call, so the wallet asks once per batch. */
+    const wallet = useMemo(() => {
         if (!signer) return null;
-        const payer = {
+        return {
             address: signer.address,
             modifyAndSignTransactions: async (txs: readonly Transaction[]) => {
                 setPhase("signing");
@@ -132,36 +129,29 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
                     setPhase("writing");
                 }
             },
-        };
-        const sendTransaction = async (message: UploadTransaction) => {
-            const signed = await signBatch(rpc, signer, [message], [], version);
-            await land(rpc, signed.transactions[0]!, signed.lastValidBlockHeight, kind);
-        };
-        return { rpc, payer, sendTransaction } as unknown as KitClient;
-    }, [rpc, signer, version, kind]);
+        } as unknown as TransactionSigner;
+    }, [signer]);
 
     /** Uploads, or carries on: the SDK reads the account and sends only what is missing. */
     async function upload() {
-        if (!data || !client || !programAddress || !preview) return;
+        if (!data || !wallet || !buffers || !preview) return;
         setError("");
         setHashes(null);
         try {
             setBuffer({ address: preview.address });
             plannerRef.current = preview;
-            setCells(Array(preview.writes.length).fill("todo"));
+            setCells(Array(preview.chunks).fill("todo"));
             setPhase("creating");
-            // The buffer's name comes from the data, so the same data carries on in the same buffer after a reload.
-            await publish(client, preview.seed, data, {
-                program: programAddress,
-                version,
-                computeUnitPrice: priority,
-                concurrency: IN_FLIGHT,
-                onProgress: ({ missing }) => {
-                    const pending = new Set(missing);
-                    setMissing(missing.length);
-                    setCells(preview.writes.map((_, i) => (pending.has(i) ? "sent" : "landed")));
-                },
-            });
+            // The buffer's seed comes from the data, so the same data carries on in the same buffer after a reload.
+            await buffers
+                .write(data, {
+                    onProgress: ({ missing }) => {
+                        const pending = new Set(missing);
+                        setMissing(missing.length);
+                        setCells(Array.from({ length: preview.chunks }, (_, i) => (pending.has(i) ? "sent" : "landed")));
+                    },
+                })
+                .send([wallet]);
             setPhase("verifying");
             const onChain = await getAccountBytes(rpc, preview.address);
             if (!onChain) throw new Error("The buffer account isn't there. Start again.");
@@ -176,11 +166,11 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
 
     async function close() {
         const plan = plannerRef.current;
-        if (!client || !plan || !programAddress) return;
+        if (!wallet || !plan || !buffers) return;
         setError("");
         try {
             setPhase("closing");
-            await closeBuffers(client, [plan], { program: programAddress, version });
+            await buffers.close(plan.address).send([wallet]);
             setPhase("closed");
             onResult?.(null);
         } catch (e) {

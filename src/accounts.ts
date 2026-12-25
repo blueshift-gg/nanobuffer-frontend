@@ -1,5 +1,5 @@
 import { getAddressDecoder, type Address } from "@solana/kit";
-import { getSigmaBufferAuthority } from "@sdk/sigma";
+import { SigmaBuffer } from "@sdk/sigma";
 import { getAccountBytes, type Rpc } from "./solana";
 
 /** Gives up on a slow RPC instead of leaving a spinner up forever. */
@@ -26,7 +26,7 @@ export async function sigmaProgramInfo(rpc: Rpc, program: Address): Promise<Sigm
     const data = Uint8Array.from(atob(value.data[0]), (c) => c.charCodeAt(0));
     return {
         programData,
-        writer: getSigmaBufferAuthority(data),
+        writer: SigmaBuffer.authority(data),
         upgradeAuthority: data[12] === 1 ? getAddressDecoder().decode(data.subarray(13, 45)) : null,
         lamports: BigInt(value.lamports),
     };

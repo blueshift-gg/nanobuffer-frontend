@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { address, isAddress, type Address } from "@solana/kit";
-import { getSigmaBufferDeployment, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
+import { getProgramDataAddress } from "@sdk/loader";
+import { SigmaBuffer, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
 import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Uploader, type UploaderProps } from "./Uploader";
@@ -85,17 +86,13 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             setDeploying("Building your program…");
             // The program and the loader's scratch buffer live at addresses derived from
             // your wallet, so your wallet is the transaction's only signer.
-            const d = await getSigmaBufferDeployment({
-                authority: address(writerAddress),
-                deployer: signer.address,
-                immutable,
-            });
+            const d = await SigmaBuffer.deploy({ authority: address(writerAddress), immutable }, {}).instructions([signer.address]);
             setDeploying("Approve the deploy in your wallet.");
             const signed = await signBatch(rpc, signer, [d.instructions], []);
             setDeploying("Deploying it…");
             for (const tx of signed.transactions) await land(rpc, tx, signed.lastValidBlockHeight, "deploy");
             setDeploying("");
-            keep({ program: d.programAddress, info: { programData: d.programDataAddress, writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
+            keep({ program: d.program, info: { programData: await getProgramDataAddress(d.program), writer: address(writerAddress), upgradeAuthority: immutable ? null : signer.address, lamports: 0n } });
         } catch (e) {
             const message = (e as Error)?.message ?? String(e);
             setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing was deployed." : message);

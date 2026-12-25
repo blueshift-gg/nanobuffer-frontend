@@ -103,25 +103,29 @@ export function Docs() {
                         <Code>{`npm i @blueshift-gg/nanobuffer @solana/kit   # your client
 cargo add nanobuffer                         # your program`}</Code>
                         <p>
-                            <strong>An argument of any size.</strong> One call sends your instructions. If the argument fits the transaction, it travels inline. If not, it is uploaded to a
-                            buffer account first, and your instructions and the buffer's close go in one transaction, so the deposit comes back.
+                            <strong>Data of any size, as input to your instruction.</strong> If the proof fits the transaction, it travels inline. If not, it is written to a buffer
+                            account first, and your instruction and the buffer's close go in one transaction, so the deposit comes back.
                         </p>
-                        <Code lang="ts">{`await sendWithArgument(client, proof, (argument) => [
-    { programAddress: VERIFIER, accounts: argument.accounts, data: Uint8Array.from([...hash, ...argument.data]) },
-]);`}</Code>
+                        <Code lang="ts">{`const nano = new NanoBuffer({ rpc, unitPrice: 1_000 }); // priority fee, in micro-lamports per compute unit; omit for none
+
+await nano
+    .write(proof, (data) => [
+        { programAddress: VERIFIER, accounts: data.accounts, data: Uint8Array.from([...hash, ...data.bytes]) },
+    ])
+    .send([signer]);`}</Code>
                         <p>Your program reads it with one line either way:</p>
-                        <Code lang="rust">{`let proof = nanobuffer::argument(inline, accounts)?;`}</Code>
+                        <Code lang="rust">{`let proof = Data::from_instruction(inline, accounts)?;`}</Code>
                         <p>
-                            <strong>Data you publish for programs to read.</strong> One account at a fixed address that only you can write: <code>program</code> is your own copy of
-                            sigmabuffer. The first call creates the account; later calls send only the chunks that changed.
+                            <strong>Data you publish for programs to read.</strong> Without a callback the buffer stays open. With a <code>seed</code> it is one account at a fixed
+                            address, and writing again sends only the chunks that changed. In your own sigmabuffer, only your key can write it.
                         </p>
-                        <Code lang="ts">{`const buffer = await publish(client, "table", table, { program });`}</Code>
-                        <Code lang="rust">{`let data = nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)?;`}</Code>
+                        <Code lang="ts">{`const buffer = await sigma.write(table, { seed: "table" }).send([signer]);`}</Code>
+                        <Code lang="rust">{`let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;`}</Code>
                         <h3>When you don't need it</h3>
                         <ul>
                             <li>You are deploying a program: the loader has its own buffers.</li>
                             <li>You publish a small value and the latest write must win, like a price: use <a className="link" href="https://github.com/blueshift-gg/doppler" target="_blank" rel="noopener">doppler</a>. Nothing here orders writes.</li>
-                            <li>Your argument always fits a transaction: plain instruction data is enough.</li>
+                            <li>Your data always fits a transaction: plain instruction data is enough.</li>
                         </ul>
                     </section>
 
@@ -140,152 +144,144 @@ cargo add nanobuffer                         # your program`}</Code>
                             ]}
                         />
                         <p>
-                            Use <strong>nanobuffer</strong> for arguments: any wallet can make a buffer and nothing needs deploying. Use <strong>sigmabuffer</strong> for data a program
-                            trusts because of who published it.
+                            Use <strong>nanobuffer</strong> for data your program verifies itself: any wallet can make a buffer and nothing needs deploying. Use{" "}
+                            <strong>sigmabuffer</strong> for data a program trusts because of who published it.
                         </p>
                     </section>
 
                     <section id="rust">
                         <h2>In your program</h2>
                         <p>
-                            The <code>nanobuffer</code> crate is <code>no_std</code>, reads without copying and never allocates. <code>argument</code> takes the rest of your instruction
-                            data and the accounts after your own. With no accounts, the argument is the inline bytes. With exactly <code>[buffer]</code> and nothing inline, it
-                            is the buffer's data. Any other shape is an error, so nobody can supply both.
+                            The <code>nanobuffer</code> crate is <code>no_std</code>, reads without copying and never allocates. <code>Data::from_instruction</code> takes the rest of
+                            your instruction data and the accounts after your own. With no accounts, the data is the inline bytes. With exactly <code>[buffer]</code> and nothing
+                            inline, it is the buffer's. Any other shape is an error, so nobody can supply both.
                         </p>
-                        <h3>Reading a buffer that is not an argument</h3>
+                        <h3>A buffer alone</h3>
+                        <Code lang="rust">{`let buffer = NanoBuffer::from_account_view(buffer)?;`}</Code>
                         <p>
-                            On nanobuffer the authority is who can change or close an account now. It doesn't say who wrote the bytes: anyone can fill a buffer and assign it to any
-                            key. So pick the read by why your program trusts the bytes:
+                            <code>buffer.data()</code> and <code>buffer.authority()</code>. The authority is who can change or close the account now. It doesn't say who wrote the
+                            bytes: anyone can fill a buffer and assign it to any key. So pick the read by why your program trusts the bytes:
                         </p>
                         <Table
                             head={["Your program trusts the bytes because", "Read with"]}
                             rows={[
-                                ["it verifies them itself, in this instruction", <code>nanobuffer::read(buffer)</code>],
-                                ["it verifies them over several transactions", <code>nanobuffer::read_frozen(buffer, holder)</code>],
-                                ["of who published them", <code>nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)</code>],
+                                ["it verifies them itself, in this instruction", <code>NanoBuffer::from_account_view(buffer)</code>],
+                                ["it verifies them over several transactions", <code>buffer.frozen(holder)</code>],
+                                ["of who published them", <code>SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)</code>],
                             ]}
                         />
                         <h3>Several transactions</h3>
                         <p>
-                            Between two of your transactions the authority can rewrite the buffer. To rule that out, the uploader assigns it to a PDA of your program, and your program
+                            Between two of your transactions the authority can rewrite the buffer. To rule that out, the writer assigns it to a PDA of your program, and your program
                             records the buffer's address at its first step:
                         </p>
-                        <Code lang="rust">{`let proof = nanobuffer::read_frozen(buffer, holder.address())?;`}</Code>
-                        <p>When done, your program hands the buffer back, so the uploader can close it for the deposit:</p>
-                        <Code lang="rust">{`let seeds = [Seed::from(b"hold".as_slice()), Seed::from(bump)];
-Assign { buffer, authority: holder, new_authority: uploader }.invoke_signed(&[Signer::from(&seeds)])`}</Code>
+                        <Code lang="rust">{`let proof = buffer.frozen(holder.address())?;`}</Code>
+                        <p>When done, your program hands the buffer back, so the writer can close it for the deposit:</p>
+                        <Code lang="rust">{`NanoBuffer::assign_signed(buffer, holder, writer, &[Signer::from(&seeds)])`}</Code>
                         <h3>Anchor</h3>
                         <p><code>parse</code> takes the owner and the bytes, and returns the authority and the data.</p>
                         <Code lang="rust">{`let bytes = buffer.try_borrow_data()?;
 let (_authority, proof) = nanobuffer::parse(buffer.owner, &bytes)?;`}</Code>
                         <h3>Writing from a program</h3>
                         <p>
-                            <code>Write</code>, <code>Close</code> and <code>Assign</code> call nanobuffer by CPI, and <code>sigma::Write</code> and <code>sigma::Close</code> your own
-                            deployment. Each has <code>invoke()</code> and <code>invoke_signed()</code>.
+                            <code>NanoBuffer::write</code>, <code>close</code> and <code>assign</code> call nanobuffer by CPI, and <code>SigmaBuffer::write</code> and{" "}
+                            <code>close</code> your own deployment. Each has a <code>_signed</code> twin for a PDA.
                         </p>
-                        <Code lang="rust">{`Write { buffer, authority, offset, bytes }.invoke()`}</Code>
                         <p>Complete programs are in <a className="link" href={`${REPO}/tree/main/examples`} target="_blank" rel="noopener">examples/</a>.</p>
                     </section>
 
                     <section id="typescript">
                         <h2>In your client</h2>
-                        <p><code>client</code> is a Kit client with a payer and an RPC:</p>
-                        <Code lang="ts">{`const client = await createClient()
-    .use(signerFromFile(process.env.SIGNER!))
-    .use(solanaRpc({ rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com" }));`}</Code>
-                        <p>There are three layers, and each is the one above with a step handed to you:</p>
+                        <Code lang="ts">{`const rpc = createSolanaRpc(process.env.RPC_URL ?? "https://api.devnet.solana.com");
+const nano = new NanoBuffer({ rpc, unitPrice: 1_000 });`}</Code>
+                        <p>
+                            Every call returns an operation. <code>.send([signer])</code> carries it out and resolves once confirmed; the other method takes it apart for your own
+                            transaction. The first signer is the buffer's authority and the last one pays; one signer does both.
+                        </p>
                         <Table
-                            head={["Layer", "Calls", "You do"]}
+                            head={["Call", ".send resolves to", "Taken apart"]}
                             rows={[
-                                ["One call", <><code>sendWithArgument</code>, <code>publish</code>, <code>closeBuffers</code></>, "nothing"],
-                                ["Plan", <><code>planSend</code>, <code>planUpload</code></>, "sign and send the transactions"],
-                                ["Instructions", <><code>getWriteInstruction</code>, <code>getCloseInstruction</code>, <code>getAssignInstruction</code></>, "build the transactions too"],
+                                [<code>{"nano.write(data, (data) => instructions)"}</code>, "your transaction's signature", <code>.transactions([signer])</code>],
+                                [<code>{"nano.write(data, { seed })"}</code>, "the buffer, which stays open", <code>.transactions([signer])</code>],
+                                [<code>nano.close(buffer)</code>, "", <code>.instructions([signer])</code>],
+                                [<code>nano.assign(buffer, newAuthority)</code>, "", <code>.instruction([signer])</code>],
+                                [<code>nano.read(address)</code>, "the data, or null (no .send)", ""],
+                                [<code>nano.list(authority)</code>, "what the key has open, with deposits (no .send)", ""],
                             ]}
                         />
-                        <h3>Options</h3>
-                        <p><code>sendWithArgument</code> and <code>publish</code> take the same options:</p>
-                        <Code lang="ts">{`await publish(client, "table", table, {
-    version: 0, // 1232-byte transactions, for wallets that can't sign version 1
-    computeUnitPrice: 1_000n, // priority fee, in micro-lamports per compute unit
-    concurrency: 20, // transactions being sent at once
-});`}</Code>
                         <p>
-                            Also <code>authority</code> and <code>payer</code> (default: the client's payer), <code>program</code> (your sigmabuffer), <code>seed</code> and <code>onProgress</code>.{" "}
-                            <code>version</code> defaults to <code>1</code>: about four times fewer transactions.
+                            Options: <code>rpc</code>, <code>unitPrice</code> (priority fee, in micro-lamports per compute unit), <code>version</code> (<code>1</code> by default;{" "}
+                            <code>0</code> for 1232-byte transactions and wallets that can't sign version 1) and <code>concurrency</code> (10).
                         </p>
                         <h3>Publishing</h3>
                         <p>
-                            <code>publish</code> resolves to <code>{"{ address, authority, program? }"}</code>, which is what the instruction builders take. The address depends only on the
-                            authority, the name and the program. Only one transaction is atomic: an update of several chunks can be read half done, and a write that lands late overwrites
-                            a newer one. You can patch bytes yourself:
+                            Only one transaction is atomic: an update of several chunks can be read half done, and a write that lands late overwrites a newer one. Data of another
+                            size closes and recreates the account, which for a moment doesn't exist.
                         </p>
-                        <Code lang="ts">{`await client.sendTransaction([getWriteInstruction({ ...buffer, offset: 0, bytes: new Uint8Array([7]) })]);`}</Code>
                         <h3>Wallets</h3>
                         <p>
-                            Upload transactions are signed up to 150 at a time, in one call to the signer, so a wallet asks once per batch. Not every wallet signs version 1 transactions;
-                            a wallet lists what it signs in <code>supportedTransactionVersions</code>, so pass <code>version</code> from there.
+                            A wallet is a signer. Transactions are signed up to 150 at a time, in one call to the signer, so a wallet asks once per batch. Not every wallet signs
+                            version 1 transactions; a wallet lists what it signs in <code>supportedTransactionVersions</code>, so pass <code>version</code> from there.
                         </p>
-                        <h3>Without a Kit client</h3>
-                        <p>Give any of the calls a way to send one transaction and a way to read an account, and pass <code>authority</code>:</p>
+                        <h3>The steps, yourself</h3>
+                        <p>
+                            <code>send</code> is a loop over steps you can call: <code>transactions</code> reads the chain and returns what this write still needs, and{" "}
+                            <code>last</code>, your instructions and the close. They are Kit transaction messages, so you can add instructions, simulate, or hand them to a sponsor.
+                        </p>
+                        <Code lang="ts">{`let plan = await write.transactions([signer]);
+while (plan.transactions.length) {
+    await client.sendTransaction(plan.transactions[0]!); // the first goes alone: it may be the create
+    await Promise.allSettled(plan.transactions.slice(1).map((transaction) => client.sendTransaction(transaction)));
+    plan = await write.transactions([signer]);
+}
+await client.sendTransaction(plan.last!);`}</Code>
+                        <p>For web3.js or any other sender, pass <code>transport</code> in place of <code>rpc</code>: a way to send one transaction and a way to read an account.</p>
                         <Code lang="ts">{`const transport: Transport = {
     send: (transaction) => send(transaction.instructions),
     read: async (address) => (await connection.getAccountInfo(new PublicKey(address)))?.data ?? null,
 };`}</Code>
-                        <h3>The plan layer</h3>
-                        <p>
-                            <code>planSend</code> returns what <code>sendWithArgument</code> would do: the upload, or <code>null</code> when the argument fits, and the final transaction.
-                            Each is a Kit transaction message, so you can add instructions, simulate, or hand it to a sponsor or a multisig.
-                        </p>
-                        <p>
-                            <code>upload.next(accountData)</code> is the decision the one-call functions loop over: given what the account holds now, the transactions still needed.
-                        </p>
-                        <Code lang="ts">{`for (let todo; (todo = upload.next(await read())).length; ) {
-    await client.sendTransaction(todo[0]!); // the first goes alone: it may be the create
-    await Promise.allSettled(todo.slice(1).map((write) => client.sendTransaction(write)));
-}
-await client.sendTransaction(transaction);`}</Code>
                     </section>
 
                     <section id="recover">
                         <h2>When it goes wrong</h2>
                         <p>
-                            Everything that can be checked is checked before anything is spent: the final transaction must fit and, with a Kit client, the program must be on the cluster and the
-                            payer must cover the deposit and fees. After that, the only recovery you need is to run the same call again: it reads the account and sends only what is still needed.
-                            If your data differs from run to run, pass <code>seed</code> to name the buffer. If your own instructions fail, the buffer is closed, the deposit comes
-                            back, and their error is thrown as it is.
+                            Before anything is spent, the last transaction is built and must fit, the program must be on the cluster and the payer must cover the deposit and fees.
+                            After that, the only recovery you need is to <strong>run the same call again</strong>: it reads the account and sends only what is still needed. The
+                            seed is the job's key; by default it comes from the data's sha256, so pass <code>seed</code> if your data differs from run to run. If your own
+                            instructions fail, the buffer is closed and the deposit comes back.
                         </p>
                         <Table
                             head={[<code>error.reason</code> as unknown as string, "What happened"]}
                             rows={[
                                 [<code>create</code>, "The buffer wasn't created. Nothing is held."],
-                                [<code>incomplete</code>, "Chunks are missing, and three batches in a row landed nothing."],
-                                [<code>send</code>, "Your transaction failed, and so did closing the buffer."],
+                                [<code>incomplete</code>, "Chunks are missing, and three batches in a row landed nothing. The buffer holds its deposit."],
+                                [<code>send</code>, "Your transaction failed. The buffer was closed, unless the message says otherwise."],
                                 [<code>size</code>, "An account of another size is at that address and couldn't be closed."],
                             ]}
                         />
                         <p>
-                            <code>error.address</code> is the buffer and <code>error.cause</code> the underlying error. A transaction that closes a buffer can land only once, so rerunning a
-                            call that failed cannot run your instructions twice. A call that resolved is done: calling again is a new send.
+                            A <code>BufferError</code> also carries <code>address</code>, <code>seed</code>, <code>deposit</code> and <code>cause</code>. A transaction that closes a
+                            buffer can land only once, so rerunning a call that failed cannot run your instructions twice. A call that resolved is done: calling again is a new send.
                         </p>
                         <p>
-                            A process killed mid-upload cannot clean up, and the chain doesn't record why an account exists. So <code>findBuffers</code> lists what holds a deposit and
-                            you choose what <code>closeBuffers</code> closes:
+                            A process killed midway cannot clean up, and the chain doesn't record why an account exists. So list what holds a deposit, and close what you choose:
                         </p>
-                        <Code lang="ts">{`const open = await findBuffers(client.rpc, { authority: client.payer.address });
-const refunded = await closeBuffers(client, open);`}</Code>
+                        <Code lang="ts">{`const open = await nano.list(signer.address);
+await nano.close(...open.map((b) => b.address)).send([signer]);`}</Code>
                     </section>
 
                     <section id="deploy">
                         <h2>Your own sigmabuffer</h2>
                         <p>One transaction deploys a copy with your key compiled in. No toolchain is needed.</p>
-                        <Code lang="ts">{`const deployment = await getSigmaBufferDeployment({ authority: client.payer.address, deployer: client.payer });
-await client.sendTransaction(deployment.instructions);
-const program = deployment.programAddress;`}</Code>
+                        <Code lang="ts">{`const sigma = await SigmaBuffer.deploy({ authority: signer.address }, { rpc }).send([signer]);`}</Code>
                         <ul>
                             <li><code>authority</code> is the only key that can ever write to or close the program's accounts. It doesn't sign the deploy, so it can be a key on a server.</li>
-                            <li><code>deployer</code> signs, pays and keeps the upgrade authority. Pass <code>upgradeAuthority</code> to hand that over, or <code>immutable: true</code> to drop it.</li>
+                            <li>The deployer signs, pays and keeps the upgrade authority. Pass <code>upgradeAuthority</code> to hand that over, or <code>immutable: true</code> to drop it.</li>
                         </ul>
-                        <p>Then pass <code>program</code> to <code>publish</code>. Or deploy from the <a className="link" href="/?program=sigmabuffer#try">homepage</a> with your wallet.</p>
+                        <p>
+                            <code>sigma</code> has the same <code>write</code>, <code>close</code>, <code>read</code> and <code>list</code>. Or deploy from the{" "}
+                            <a className="link" href="/?program=sigmabuffer#try">homepage</a> with your wallet.
+                        </p>
                     </section>
 
                     <section id="nanobuffer">

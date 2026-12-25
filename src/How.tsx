@@ -9,23 +9,23 @@ const STEPS: Record<Variant, Step[]> = {
         {
             title: "Send",
             lang: "ts",
-            text: "If the argument fits the transaction it travels inline. If not, it is uploaded first, and your instruction and the buffer's close go in one transaction.",
-            code: `await sendWithArgument(client, proof, (argument) => [
-    { programAddress, accounts: argument.accounts, data: argument.data },
-]);`,
+            text: "If the data fits the transaction it travels inline. If not, it is written to a buffer first, and your instruction and the buffer's close go in one transaction.",
+            code: `await nano.write(proof, (data) => [
+    { programAddress, accounts: data.accounts, data: data.bytes },
+]).send([signer]);`,
         },
         {
             title: "Read",
             lang: "rust",
-            text: "One line either way. Your program verifies the bytes, whoever uploaded them.",
-            code: `let proof = nanobuffer::argument(inline, accounts)?;`,
+            text: "One line either way. Your program verifies the bytes, whoever wrote them.",
+            code: `let proof = Data::from_instruction(inline, accounts)?;`,
         },
         {
             title: "Recover",
             lang: "ts",
             text: "If a run dies, run it again: only what is missing is sent. Or list what holds a deposit and close it.",
-            code: `const open = await findBuffers(client.rpc, { authority });
-await closeBuffers(client, open);`,
+            code: `const open = await nano.list(signer.address);
+await nano.close(...open.map((b) => b.address)).send([signer]);`,
         },
     ],
     sigma: [
@@ -40,13 +40,13 @@ await client.sendTransaction(deployment.instructions);`,
             title: "Publish",
             lang: "ts",
             text: "One account at a fixed address. Publishing again sends only the chunks that changed.",
-            code: `const buffer = await publish(client, "table", table, { program });`,
+            code: `const buffer = await sigma.write(table, { seed: "table" }).send([signer]);`,
         },
         {
             title: "Read",
             lang: "rust",
             text: "Only your key can write, so checking that your program owns the account is the whole check.",
-            code: `let data = nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)?;`,
+            code: `let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;`,
         },
     ],
 };

@@ -6,7 +6,7 @@
 set -euo pipefail
 src="${1:-../nanobuffer}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
-test -f "$src/sdk/ts/upload.ts" || { echo "no nanobuffer checkout at $src" >&2; exit 1; }
+test -f "$src/sdk/ts/client.ts" || { echo "no nanobuffer checkout at $src" >&2; exit 1; }
 rm -rf "$here/sdk"
 mkdir -p "$here/sdk"
 cp "$src"/sdk/ts/*.ts "$here/sdk/"

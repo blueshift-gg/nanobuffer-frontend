@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { address, getAddressDecoder, isAddress, type Address } from "@solana/kit";
-import { findBuffers, getCloseInstruction } from "@sdk";
+import { NanoBuffer } from "@sdk";
+import { SigmaBuffer } from "@sdk/sigma";
 import { withTimeout } from "./accounts";
 import { bestVersion, explorerUrl, getAccountBytes, land, signBatch, sol, withLimits, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { fmtBytes } from "./Uploader";
@@ -23,7 +24,7 @@ interface Props {
 
 /** Every buffer you still have a deposit in, with a way to close them. Hidden until there is one. */
 export function Buffers({ variant, cluster, rpc, signer, program, refresh }: Props) {
-    const [list, setList] = useState<Awaited<ReturnType<typeof findBuffers>> | null>(null);
+    const [list, setList] = useState<Awaited<ReturnType<NanoBuffer["list"]>> | null>(null);
     const [loading, setLoading] = useState(false);
     const [listError, setListError] = useState("");
     const [closing, setClosing] = useState<Set<Address>>(new Set());
@@ -37,17 +38,15 @@ export function Buffers({ variant, cluster, rpc, signer, program, refresh }: Pro
         if (!signer || !program) return;
         let live = true;
         setLoading(true);
-        withTimeout(findBuffers(rpc, { authority: signer.address, program }))
+        withTimeout(buffers!.list(signer.address))
             .then((l) => live && setList(l))
             .catch((e) => live && setListError(/not.*(allowed|available|supported)|excluded|disabled|-32601|-32010/i.test(String(e?.message ?? e)) ? "This network's RPC doesn't allow listing accounts." : "Couldn't list your buffers right now."))
             .finally(() => live && setLoading(false));
         return () => { live = false; };
     }, [rpc, program, signer?.address, nano, refresh, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const closeIx = useCallback(
-        (buffer: Address) => getCloseInstruction({ address: buffer, authority: signer!.address, program: program! }),
-        [signer, program],
-    );
+    const buffers = useMemo(() => (program ? (nano ? new NanoBuffer({ rpc }) : new SigmaBuffer(program, { rpc })) : null), [rpc, program, nano]);
+    const closeIx = (buffer: Address) => buffers!.close(buffer).instructions([signer!.address])[0]!;
 
     async function close(targets: Address[]) {
         if (!signer || !targets.length) return;
