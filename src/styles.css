@@ -535,3 +535,6 @@ body { overflow-x: clip; }
     .how .code-win { display: grid; grid-template-rows: auto 1fr; min-height: 10.5rem; }
     .how .code-win pre { align-self: center; }
 }
+/* Section intros run the full width of the column. */
+.section .rail { justify-items: stretch; }
+.section .rail .lede, .section .rail-note { max-width: none; }
