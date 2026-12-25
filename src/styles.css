@@ -710,3 +710,19 @@ body { overflow-x: clip; }
 .create .card-head { align-items: flex-start; }
 .create .badge { margin-top: 0.2rem; }
 .bar .btn, .bar .cluster select { min-height: 2.25rem; font-size: 0.875rem; }
+
+/* ---------------------------------------------------------------- footer, quieter */
+footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
+.foot-grid { gap: 2.5rem 2rem; }
+.foot-brand .mark { font-size: 1rem; }
+.foot-line { margin: 0.75rem 0 0; max-width: 18rem; color: var(--muted); line-height: 1.5; }
+.foot-col h2 { margin-bottom: 0.9rem; color: var(--muted); font: 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; }
+.foot-col ul { gap: 0.6rem; }
+.foot-col a { color: var(--text); opacity: 0.8; transition: opacity 150ms; }
+.foot-col a:hover { color: var(--text); opacity: 1; }
+.foot-base { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.foot-by { margin: 0; font-size: 0.75rem; }
+.foot-blueshift:hover { color: var(--text); }
+.foot-address { color: var(--muted); font: 0.75rem var(--mono); text-decoration: none; overflow-wrap: anywhere; transition: color 150ms; }
+.foot-address:hover { color: var(--text); }
+@media (max-width: 560px) { .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem 1rem; } .foot-base { margin-top: 2.5rem; } }

@@ -21,30 +21,30 @@ function BlueshiftLogo({ size = 12 }: { size?: number }) {
 
 /** The standard Blueshift footer: product mark, "A Blueshift project", then link columns. */
 export function Footer({ cluster }: { cluster?: Cluster }) {
+    const explorer = explorerUrl(cluster ?? CLUSTERS.mainnet, "address", NANOBUFFER_PROGRAM_ADDRESS);
     const columns = [
         {
-            title: "Use",
+            title: "Product",
             links: [
                 { label: "Create a buffer", href: "/create/" },
                 { label: "Deploy a sigmabuffer", href: "/create/?program=sigmabuffer" },
-                { label: "Quickstart", href: "/docs/#start" },
-                { label: "Which program", href: "/docs/#choose" },
-            ],
-        },
-        {
-            title: "Build",
-            links: [
-                { label: "npm: nanobuffer", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
-                { label: "crates.io: nanobuffer", href: "https://crates.io/crates/nanobuffer" },
-            ],
-        },
-        {
-            title: "Source",
-            links: [
                 { label: "Docs", href: "/docs/" },
+            ],
+        },
+        {
+            title: "Developers",
+            links: [
                 { label: "GitHub", href: REPO },
+                { label: "npm", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
+                { label: "crates.io", href: "https://crates.io/crates/nanobuffer" },
+            ],
+        },
+        {
+            title: "Program",
+            links: [
+                { label: "Explorer", href: explorer },
                 { label: "Audit notes", href: `${REPO}/blob/master/AUDIT.md` },
-                { label: "Program on explorer", href: explorerUrl(cluster ?? CLUSTERS.mainnet, "address", NANOBUFFER_PROGRAM_ADDRESS) },
+                { label: "Security", href: "/docs/#security" },
             ],
         },
     ];
@@ -56,14 +56,7 @@ export function Footer({ cluster }: { cluster?: Cluster }) {
                         <PixelIcon name="nano" size={18} />
                         nanobuffer
                     </a>
-                    <p className="foot-by">
-                        A{" "}
-                        <a className="foot-blueshift" href="https://blueshift.gg" target="_blank" rel="noopener">
-                            <BlueshiftLogo />
-                            Blueshift
-                        </a>{" "}
-                        project
-                    </p>
+                    <p className="foot-line">Data of any size for Solana programs.</p>
                 </div>
                 {columns.map((c) => (
                     <nav key={c.title} className="foot-col" aria-label={c.title}>
@@ -77,6 +70,17 @@ export function Footer({ cluster }: { cluster?: Cluster }) {
                         </ul>
                     </nav>
                 ))}
+            </div>
+            <div className="foot-base">
+                <p className="foot-by">
+                    A{" "}
+                    <a className="foot-blueshift" href="https://blueshift.gg" target="_blank" rel="noopener">
+                        <BlueshiftLogo />
+                        Blueshift
+                    </a>{" "}
+                    project
+                </p>
+                <a className="foot-address" href={explorer} target="_blank" rel="noopener">{NANOBUFFER_PROGRAM_ADDRESS}</a>
             </div>
         </footer>
     );
