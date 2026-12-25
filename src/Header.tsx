@@ -3,7 +3,7 @@ import type { Variant } from "./Code";
 import { PixelIcon } from "./Pixel";
 
 const REPO = "https://github.com/blueshift-gg/nanobuffer";
-const NAMES: Record<Variant, string> = { nano: "nanobuffer", sigma: "sigmabuffer" };
+const NAMES: Record<Variant, string> = { nano: "nano", sigma: "sigma" };
 
 export const programQuery = (v: Variant) => (v === "sigma" ? "?program=sigmabuffer" : "");
 
@@ -35,9 +35,9 @@ export function Header({ variant, onVariant, current, children }: { variant: Var
                     {(["nano", "sigma"] as const).map((v) => {
                         const on = v === variant;
                         return (
-                            <button key={v} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} data-v={v} className={on ? "on" : ""} onClick={() => onVariant(v)} aria-label={NAMES[v]}>
+                            <button key={v} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} data-v={v} className={on ? "on" : ""} onClick={() => onVariant(v)} aria-label={`${NAMES[v]}buffer`}>
                                 <PixelIcon key={on ? "on" : "off"} name={v} size={16} animate={on} />
-                                <span>{NAMES[v]}</span>
+                                <span>{NAMES[v]}<span className="tail">buffer</span></span>
                             </button>
                         );
                     })}

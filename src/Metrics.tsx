@@ -13,16 +13,6 @@ const SIGNER = "11111111111111111111111111111113" as Address;
 const transport = { send: async () => {}, read: async () => null };
 const offline = { nano: new NanoBuffer({ transport }), sigma: new SigmaBuffer(PLACEHOLDER, { transport }) };
 
-/** What one write of `bytes` would send, from the SDK's own planner: nanobuffer with an instruction of yours, sigmabuffer as a table left open. */
-export async function plan(variant: Variant, bytes: number) {
-    const data = new Uint8Array(bytes);
-    const write = variant === "nano"
-        ? offline.nano.write(data, (d) => [{ programAddress: PLACEHOLDER, accounts: d.accounts, data: d.bytes }])
-        : offline.sigma.write(data, { seed: "table" });
-    const p = await write.transactions([SIGNER]);
-    return { inline: !p.address, transactions: p.transactions.length + (p.last ? 1 : 0), last: !!p.last, deposit: p.deposit };
-}
-
 /** Headline numbers, read from the SDK's own plans and the built programs so they can't drift. */
 async function compute(variant: Variant) {
     const plan = async (bytes: number) => (await offline[variant].write(new Uint8Array(bytes), { seed: "metrics" }).transactions([SIGNER])).transactions;
