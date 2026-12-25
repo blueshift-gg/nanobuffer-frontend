@@ -64,8 +64,8 @@ export function App() {
                 </section>
 
                 <dl className="numbers">
-                    <div><dd>{m.bytes}</dd><dt>bytes, the whole program</dt></div>
-                    <div><dd>{m.minUnits}–{m.maxUnits}</dd><dt>compute units per write</dt></div>
+                    <div><dd>{m.bytes} bytes</dd><dt>the whole program</dt></div>
+                    <div><dd>{m.minUnits}–{m.maxUnits} CU</dd><dt>per write</dt></div>
                     <div><dd>10 MB</dd><dt>in one buffer</dt></div>
                 </dl>
 
