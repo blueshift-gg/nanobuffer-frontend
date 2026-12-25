@@ -6,6 +6,7 @@ import { Header, programQuery, useVariant } from "./Header";
 import { HowItWorks } from "./How";
 import { Install } from "./Install";
 import { metrics } from "./Metrics";
+import { PixelIcon } from "./Pixel";
 
 const TEXT = {
     nano: "Write data of any size to an account your program reads. Close it and the deposit comes back.",
@@ -57,7 +58,8 @@ export function App() {
                         onFocus={(e) => setHot(e.target.matches(":focus-visible"))} onBlur={() => { setHot(false); setArmed(true); }}
                         onClick={() => { setVariant(other); setArmed(false); }}>
                         <span className="deck-tag" key={other} aria-hidden="true">
-                            <span className="deck-ask">Looking for {INFO[other][1]} buffers?</span><span className="deck-go">Try {other}buffer <span>→</span></span>
+                            <span className="deck-ask">Looking for {INFO[other][1]} buffers?</span>
+                            <span className="deck-try"><span className="deck-ask">Try</span><span className="deck-go"><PixelIcon name={other} size={12} />{other}buffer</span></span>
                         </span>
                     </button>
                 </div>
