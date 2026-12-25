@@ -26,8 +26,8 @@ let data = buf.data();`,
         {
             title: "Deploy, once",
             lang: "ts",
-            text: "Your key is compiled into the program. Or deploy it from this page.",
-            code: `const d = await getSigmaBufferDeployment({ authority, program, loaderBuffer, rent });
+            text: "The writer's address is compiled into the program; any wallet can deploy it. Or deploy it from this page.",
+            code: `const d = await getSigmaBufferDeployment({ authority: writer, deployer: wallet, rent });
 for (const ixs of d.transactions) await send(ixs);`,
         },
         {

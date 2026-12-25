@@ -213,11 +213,19 @@ const read = async (address) => {
                         <h3>Deploying a sigmabuffer</h3>
                         <p>
                             <code>getSigmaBufferProgram(authority)</code> returns the program with your key compiled in, with no toolchain needed.{" "}
-                            <code>getSigmaBufferDeployment</code> plans the deploy as a single transaction, and can make the program immutable with <code>immutable: true</code>. Left upgradeable, you can close it later to recover its deposit.
+                            <code>getSigmaBufferDeployment</code> plans the deploy as a single transaction that only <code>deployer</code> signs.
                         </p>
-                        <Code>{`const d = await getSigmaBufferDeployment({ authority: signer, program: programKeypair, loaderBuffer: tempKeypair, rent });
+                        <ul>
+                            <li><code>authority</code> is the program's only writer. It's just an address and never signs the deploy, so it can be a key on a server.</li>
+                            <li><code>deployer</code> signs and pays, and keeps the upgrade authority so it can close the program later and recover its deposit. Pass <code>upgradeAuthority</code> to hand that to another address, or <code>immutable: true</code> to drop it for good.</li>
+                        </ul>
+                        <p>
+                            The program lives at an address derived from <code>deployer</code> and <code>programSeed</code> (random by default); pass a <code>program</code> keypair to use its address instead.{" "}
+                            <code>getSigmaBufferAuthority(bytes)</code> reads the writer back out of a deployed program.
+                        </p>
+                        <Code>{`const d = await getSigmaBufferDeployment({ authority: writerAddress, deployer: wallet, rent });
 for (const instructions of d.transactions) await send(instructions); // in order`}</Code>
-                        <p>Or deploy it from the <a className="link" href="/?program=sigmabuffer#try">homepage</a> with your wallet.</p>
+                        <p>Or deploy it from the <a className="link" href="/?program=sigmabuffer#try">homepage</a> with your wallet, choosing any address as the writer.</p>
                     </section>
 
                     <section id="rust">

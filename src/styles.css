@@ -206,10 +206,13 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .deploy > p { color: var(--muted); }
 .deploy code { color: var(--text); }
 .sigma .steps { border-top: 1px solid var(--line); padding-top: 1.75rem; }
-.existing { display: grid; gap: 0.35rem; }
-.existing label { font-size: 0.9rem; color: var(--muted); }
-.existing input { width: min(30rem, 100%); height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); font: 0.875rem var(--mono); }
-.existing input:focus { border-color: var(--accent); outline: none; }
+.existing, .writer { display: grid; gap: 0.35rem; }
+.writer .hint { margin: 0; font-size: 0.9rem; max-width: var(--measure); }
+.existing label, .writer label { font-size: 0.9rem; color: var(--muted); }
+.existing input, .writer input { width: min(30rem, 100%); height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); font: 0.875rem var(--mono); }
+.existing input:focus, .writer input:focus { border-color: var(--accent); outline: none; }
+.writer input[aria-invalid="true"] { border-color: var(--danger); }
+.writer input:disabled { color: var(--muted); }
 
 
 /* ---------------------------------------------------------------- motion */

@@ -1,5 +1,5 @@
 import { getAddressDecoder, getBase58Decoder, getAddressEncoder, type Address, type Base58EncodedBytes } from "@solana/kit";
-import { LOADER_PROGRAMDATA_HEADER, getSigmaBufferProgram } from "@sdk";
+import { LOADER_PROGRAMDATA_HEADER, getSigmaBufferAuthority } from "@sdk";
 import { getAccountBytes, type Rpc } from "./solana";
 
 export interface BufferEntry {
@@ -38,22 +38,29 @@ export async function listBuffers(rpc: Rpc, program: Address, authority?: Addres
         .sort((a, b) => b.space - a.space);
 }
 
-export type ProgramStatus =
-    | { kind: "upgradeable"; programData: Address; lamports: bigint; authority: Address; builtFor: boolean }
-    | { kind: "locked"; programData: Address; builtFor: boolean }
-    | { kind: "missing" };
+/** A sigmabuffer program on chain: who can write to it, and who (if anyone) can change it. */
+export interface SigmaProgramInfo {
+    programData: Address;
+    /** The authority baked into its bytecode; null if it isn't sigmabuffer. */
+    writer: Address | null;
+    /** Null once the program is immutable. */
+    upgradeAuthority: Address | null;
+    lamports: bigint;
+}
 
-/** A loader-v3 program's upgrade authority, and whether it is sigmabuffer built for `wallet`. */
-export async function programStatus(rpc: Rpc, program: Address, wallet: Address): Promise<ProgramStatus> {
+export async function sigmaProgramInfo(rpc: Rpc, program: Address): Promise<SigmaProgramInfo | null> {
     const prog = await getAccountBytes(rpc, program);
-    if (!prog || prog.length < 36) return { kind: "missing" };
+    if (!prog || prog.length < 36) return null;
     const programData = getAddressDecoder().decode(prog.subarray(4, 36));
     const { value } = await rpc.getAccountInfo(programData, { encoding: "base64", commitment: "confirmed" }).send();
-    if (!value) return { kind: "missing" };
+    if (!value) return null;
     const data = Uint8Array.from(atob(value.data[0]), (c) => c.charCodeAt(0));
-    const builtFor = equalBytes(data.subarray(LOADER_PROGRAMDATA_HEADER), getSigmaBufferProgram(wallet));
-    if (data[12] !== 1) return { kind: "locked", programData, builtFor };
-    return { kind: "upgradeable", programData, lamports: BigInt(value.lamports), authority: getAddressDecoder().decode(data.subarray(13, 45)), builtFor };
+    return {
+        programData,
+        writer: getSigmaBufferAuthority(data.subarray(LOADER_PROGRAMDATA_HEADER)),
+        upgradeAuthority: data[12] === 1 ? getAddressDecoder().decode(data.subarray(13, 45)) : null,
+        lamports: BigInt(value.lamports),
+    };
 }
 
 export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
