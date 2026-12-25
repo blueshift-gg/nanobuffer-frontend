@@ -112,10 +112,11 @@ cargo add nanobuffer                         # your program`}</Code>
                         <p>Your program reads it with one line either way:</p>
                         <Code lang="rust">{`let proof = nanobuffer::argument(inline, accounts)?;`}</Code>
                         <p>
-                            <strong>Data you publish for programs to read.</strong> One account at a fixed address that only you can write. The first call creates it; later calls send only
-                            the chunks that changed.
+                            <strong>Data you publish for programs to read.</strong> One account at a fixed address that only you can write: <code>program</code> is your own copy of
+                            sigmabuffer. The first call creates the account; later calls send only the chunks that changed.
                         </p>
-                        <Code lang="ts">{`const buffer = await publish(client, "table", table);`}</Code>
+                        <Code lang="ts">{`const buffer = await publish(client, "table", table, { program });`}</Code>
+                        <Code lang="rust">{`let data = nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)?;`}</Code>
                         <h3>When you don't need it</h3>
                         <ul>
                             <li>You are deploying a program: the loader has its own buffers.</li>
@@ -131,7 +132,7 @@ cargo add nanobuffer                         # your program`}</Code>
                             rows={[
                                 ["Program", <>One shared program at <code>{NANOBUFFER_PROGRAM_ADDRESS}</code></>, "Your own deployment, with your key compiled in"],
                                 ["Who can write an account", "Its authority, stored in its first 32 bytes", "Only your key"],
-                                ["The authority can change", "Yes: Assign hands the account to any key, which needn't sign", "Never"],
+                                ["The authority can change", "Yes: Assign hands the account to any key", "Never"],
                                 ["Account data", <><code>[authority: 32][your data]</code></>, <><code>[your data]</code></>],
                                 ["Instructions", "Write, Assign, Close", "Write, Close"],
                                 ["Program size", `${nano.bytes} bytes`, `${sigma.bytes} bytes`],
@@ -140,7 +141,7 @@ cargo add nanobuffer                         # your program`}</Code>
                         />
                         <p>
                             Use <strong>nanobuffer</strong> for arguments: any wallet can make a buffer and nothing needs deploying. Use <strong>sigmabuffer</strong> for data a program
-                            trusts because of who published it, when that key doesn't sign the transaction.
+                            trusts because of who published it.
                         </p>
                     </section>
 
@@ -148,21 +149,20 @@ cargo add nanobuffer                         # your program`}</Code>
                         <h2>In your program</h2>
                         <p>
                             The <code>nanobuffer</code> crate is <code>no_std</code>, reads without copying and never allocates. <code>argument</code> takes the rest of your instruction
-                            data and the accounts after your own. With no accounts, the argument is the inline bytes. With exactly <code>[buffer, authority]</code> and nothing inline, it
-                            is the buffer's data, and the authority must have signed. Any other shape is an error, so nobody can supply both.
+                            data and the accounts after your own. With no accounts, the argument is the inline bytes. With exactly <code>[buffer]</code> and nothing inline, it
+                            is the buffer's data. Any other shape is an error, so nobody can supply both.
                         </p>
                         <h3>Reading a buffer that is not an argument</h3>
                         <p>
-                            On nanobuffer, an account whose authority is your key is not proof that you wrote it: anyone can fill a buffer and assign it to you. So pick the read by why
-                            your program trusts the bytes:
+                            On nanobuffer the authority is who can change or close an account now. It doesn't say who wrote the bytes: anyone can fill a buffer and assign it to any
+                            key. So pick the read by why your program trusts the bytes:
                         </p>
                         <Table
                             head={["Your program trusts the bytes because", "Read with"]}
                             rows={[
-                                ["their authority signs this transaction", <code>nanobuffer::read(buffer, signer)</code>],
-                                ["it verifies them itself, in this instruction", <code>nanobuffer::read_any(buffer)</code>],
+                                ["it verifies them itself, in this instruction", <code>nanobuffer::read(buffer)</code>],
                                 ["it verifies them over several transactions", <code>nanobuffer::read_frozen(buffer, holder)</code>],
-                                ["of who published them, a key that doesn't sign", <code>nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)</code>],
+                                ["of who published them", <code>nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)</code>],
                             ]}
                         />
                         <h3>Several transactions</h3>
@@ -175,10 +175,9 @@ cargo add nanobuffer                         # your program`}</Code>
                         <Code lang="rust">{`let seeds = [Seed::from(b"hold".as_slice()), Seed::from(bump)];
 Assign { buffer, authority: holder, new_authority: uploader }.invoke_signed(&[Signer::from(&seeds)])`}</Code>
                         <h3>Anchor</h3>
-                        <p><code>parse</code> takes the owner and the bytes, and returns the authority and the data. Compare the authority with a signer.</p>
+                        <p><code>parse</code> takes the owner and the bytes, and returns the authority and the data.</p>
                         <Code lang="rust">{`let bytes = buffer.try_borrow_data()?;
-let (authority, proof) = nanobuffer::parse(buffer.owner, &bytes)?;
-require_keys_eq!(authority, ctx.accounts.signer.key());`}</Code>
+let (_authority, proof) = nanobuffer::parse(buffer.owner, &bytes)?;`}</Code>
                         <h3>Writing from a program</h3>
                         <p>
                             <code>Write</code>, <code>Close</code> and <code>Assign</code> call nanobuffer by CPI, and <code>sigma::Write</code> and <code>sigma::Close</code> your own
@@ -250,8 +249,8 @@ await client.sendTransaction(transaction);`}</Code>
                     <section id="recover">
                         <h2>When it goes wrong</h2>
                         <p>
-                            Everything that can be checked is checked before anything is spent: the final transaction must fit, the program must be on the cluster, and the payer must
-                            cover the deposit and fees. After that, the only recovery you need is to run the same call again: it reads the account and sends only what is still needed.
+                            Everything that can be checked is checked before anything is spent: the final transaction must fit and, with a Kit client, the program must be on the cluster and the
+                            payer must cover the deposit and fees. After that, the only recovery you need is to run the same call again: it reads the account and sends only what is still needed.
                             If your data differs from run to run, pass <code>seed</code> to name the buffer. If your own instructions fail, the buffer is closed, the deposit comes
                             back, and their error is thrown as it is.
                         </p>
@@ -364,7 +363,7 @@ solana program deploy deploy/sigmabuffer-<PUBKEY>.so`}</Code>
                         <h2>Security</h2>
                         <ul>
                             <li>Create a nanobuffer buffer and send its first Write in one transaction. In between, anyone could claim it.</li>
-                            <li>A nanobuffer account whose authority is your key is not proof that you wrote it: Assign needs no signature from the new authority. Use <code>read</code>, which requires the authority's signature, or a sigmabuffer.</li>
+                            <li>A nanobuffer account's authority says who can change it, not who wrote it. Verify the bytes in your program, or use a sigmabuffer when it matters who published them.</li>
                             <li>Both programs are hand-written sBPF assembly, fuzzed against reference models and mutation-tested. Read the <a className="link" href={`${REPO}/blob/main/AUDIT.md`} target="_blank" rel="noopener">audit notes</a>.</li>
                         </ul>
                     </section>

@@ -17,7 +17,7 @@ const STEPS: Record<Variant, Step[]> = {
         {
             title: "Read",
             lang: "rust",
-            text: "One line either way. A buffer counts only if its authority signed.",
+            text: "One line either way. Your program verifies the bytes, whoever uploaded them.",
             code: `let proof = nanobuffer::argument(inline, accounts)?;`,
         },
         {
