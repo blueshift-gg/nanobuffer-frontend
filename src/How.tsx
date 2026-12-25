@@ -69,13 +69,17 @@ export function HowItWorks({ variant }: { variant: Variant }) {
                 </p>
             </header>
             <ol className="how section-body">
-                {STEPS[variant].map((s) => (
+                {STEPS[variant].map((s, i) => (
                     <li key={s.title}>
                         <div>
-                            <h3><LangIcon lang={s.lang} size={16} /> {s.title}</h3>
+                            <span className="how-n">0{i + 1}</span>
+                            <h3>{s.title}</h3>
                             <p>{s.text}</p>
                         </div>
-                        <pre><code>{highlight(s.code)}</code></pre>
+                        <div className="code-win">
+                            <div className="code-head"><LangIcon lang={s.lang} size={14} /> {s.lang === "ts" ? "client.ts" : "program.rs"}</div>
+                            <pre><code>{highlight(s.code)}</code></pre>
+                        </div>
                     </li>
                 ))}
             </ol>

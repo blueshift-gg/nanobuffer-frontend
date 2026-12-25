@@ -468,3 +468,70 @@ body { overflow-x: clip; }
     .compare tbody th { width: 34%; }
     .compare code { font-size: 0.75rem; }
 }
+
+/* ---------------------------------------------------------------- polish */
+.install { display: grid; gap: 0.5rem; width: min(36rem, 100%); margin-top: 1.5rem; }
+.install-line {
+    display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.9rem; text-align: left; cursor: pointer;
+    border: 1px solid var(--line); border-radius: var(--radius); background: rgb(11 11 13 / 0.85); transition: border-color 150ms;
+}
+.install-line:hover { border-color: var(--accent); }
+.install-line code { flex: 1; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.install-line .lang-icon { margin: 0; vertical-align: 0; }
+.install-copy { color: var(--muted); font-size: 0.8125rem; }
+.install-line:hover .install-copy { color: var(--accent); }
+.install { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-top: 0; gap: 0.75rem; }
+.install-line { padding: 0.9rem 1.1rem; }
+
+/* Corner marks, as on the other Blueshift sites. */
+.stage::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; --c: color-mix(in srgb, var(--accent) 80%, transparent); --l: 12px;
+    background:
+        linear-gradient(var(--c), var(--c)) top left / var(--l) 1px, linear-gradient(var(--c), var(--c)) top left / 1px var(--l),
+        linear-gradient(var(--c), var(--c)) top right / var(--l) 1px, linear-gradient(var(--c), var(--c)) top right / 1px var(--l),
+        linear-gradient(var(--c), var(--c)) bottom left / var(--l) 1px, linear-gradient(var(--c), var(--c)) bottom left / 1px var(--l),
+        linear-gradient(var(--c), var(--c)) bottom right / var(--l) 1px, linear-gradient(var(--c), var(--c)) bottom right / 1px var(--l);
+    background-repeat: no-repeat;
+}
+.stage { background: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px) 0 0 / 18px 18px; }
+.stage .ascii { opacity: 0.9; }
+
+.numbers { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.numbers::before { content: ""; position: absolute; top: 0; left: 50%; width: 100vw; transform: translateX(-50%); border-top: 1px solid var(--line); }
+.numbers > div { display: grid; gap: 0.5rem; padding: 2.25rem 2rem 2.25rem 0; }
+.numbers > div + div { padding-left: 2rem; border-left: 1px solid var(--line); }
+.numbers dd { margin: 0; font: 600 clamp(2rem, 4vw, 3.25rem)/1 var(--display); letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; transition: color 200ms; }
+.numbers dt { color: var(--muted); font: 0.8125rem var(--mono); }
+
+.how-n { font: 0.8125rem var(--mono); color: var(--accent); transition: color 200ms; }
+.how h3 { font-size: 1.375rem; }
+.how p { font-size: var(--t-base); line-height: 1.55; }
+.how li > div:first-child { gap: 0.5rem; align-content: start; }
+.code-win { border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); overflow: hidden; min-width: 0; }
+.code-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--line); color: var(--muted); font: 0.75rem var(--mono); }
+.how .code-win pre { border: 0; border-radius: 0; background: none; padding: 1rem; font-size: 0.875rem; line-height: 1.7; }
+
+.compare th, .compare td { padding: 0.9rem 1.25rem; }
+.compare tbody th, .compare thead td { padding-left: 0; }
+.compare td.c-nano, .compare td.c-sigma, .compare thead th { transition: background-color 200ms, color 200ms; }
+.compare.pick-nano .c-nano, .compare.pick-sigma .c-sigma { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.compare thead th { padding-top: 0.9rem; }
+.compare.pick-nano thead .c-nano, .compare.pick-sigma thead .c-sigma { box-shadow: inset 0 2px 0 var(--accent); }
+.compare tbody tr:last-child > * { border-bottom: 0; }
+
+.btn-go { box-shadow: 0 0 0 0 transparent; }
+.btn-go:hover:not(:disabled) { box-shadow: 0 8px 30px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+.bar .bar-link:hover { color: var(--text); }
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+@media (max-width: 760px) {
+    .install { grid-template-columns: 1fr; }
+    .numbers { grid-template-columns: 1fr; }
+    .numbers > div { grid-template-columns: auto 1fr; align-items: baseline; gap: 0.9rem; padding: 1.1rem 0; }
+    .numbers > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .numbers dd { font-size: 1.75rem; min-width: 5.5ch; }
+    .how .code-win pre { font-size: 0.75rem; }
+    .compare th, .compare td { padding: 0.75rem 0.75rem; }
+    .stage { background: none; }
+    .stage::before { display: none; }
+}
