@@ -65,6 +65,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
     transition: background 150ms, border-color 150ms, color 150ms;
 }
 .btn:hover:not(:disabled) { border-color: var(--text); }
+.btn, .install-line, .perm-opt { transition: transform 120ms ease-out, border-color 150ms, background-color 150ms, color 150ms; }
+.btn:active:not(:disabled), .install-line:active { transform: scale(0.97); }
 .btn:disabled { cursor: not-allowed; color: var(--muted); opacity: 0.55; }
 .btn-ink { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
 .btn-ink:hover:not(:disabled) { background: var(--cyan); border-color: var(--cyan); }
@@ -105,7 +107,14 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .hero h1 { font-size: clamp(2.6rem, 7vw, 5rem); font-weight: 800; text-shadow: 0 0 24px #000, 0 0 2px #000; }
 .lede { margin-top: 1.1rem; font-size: var(--t-md); color: var(--muted); font-weight: 300; max-width: 52ch; text-shadow: 0 0 12px #000; }
 @media (max-width: 760px) {
-    .ascii { opacity: 0.12; mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 35%, transparent 80%); }
+    .ascii { display: none; }
+    .hero { min-height: 0; padding: 1.5rem 0 0; }
+    .lede, .rail .lede { font-size: 1.125rem; }
+    .section { margin-top: 3.5rem; }
+    .how pre, .use-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .card-head { padding: 1rem 1rem 0.75rem; }
+    .card-body { padding: 0 1rem 1rem; }
+    .hero-cta .btn { flex: 1; justify-content: center; }
 }
 
 /* ---------------------------------------------------------------- the flow */
@@ -450,8 +459,9 @@ a.btn-ink { color: var(--bg); }
 
 
 @media (max-width: 520px) {
-    .perm-opt { flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.75rem; }
-    .perm-name { font-size: 1.0625rem; }
+    .perm-opt { gap: 0.6rem; padding: 0.7rem 0.75rem; }
+    .perm-name { font-size: 1rem; }
+    .perm-label { font-size: 0.8125rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     .perm-thumb, .perm-suffix > span { transition: none; }

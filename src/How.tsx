@@ -9,10 +9,12 @@ const STEPS: Record<Variant, Step[]> = {
         {
             title: "Send",
             lang: "ts",
-            text: "If the data fits the transaction it travels inline. If not, it is written to a buffer first, and your instruction and the buffer's close go in one transaction.",
-            code: `await nano.write(proof, (data) => [
-    { programAddress, accounts: data.accounts, data: data.bytes },
-]).send([signer]);`,
+            text: "Small data travels inside the transaction. Larger data is written to a buffer first; your instruction and the buffer's close then go in one transaction.",
+            code: `await nano.write(proof, (data) => [{
+    programAddress,
+    accounts: data.accounts,
+    data: data.bytes,
+}]).send([signer]);`,
         },
         {
             title: "Read",
@@ -25,7 +27,9 @@ const STEPS: Record<Variant, Step[]> = {
             lang: "ts",
             text: "If a run dies, run it again: only what is missing is sent. Or list what holds a deposit and close it.",
             code: `const open = await nano.list(signer.address);
-await nano.close(...open.map((b) => b.address)).send([signer]);`,
+await nano
+    .close(...open.map((b) => b.address))
+    .send([signer]);`,
         },
     ],
     sigma: [
@@ -33,13 +37,17 @@ await nano.close(...open.map((b) => b.address)).send([signer]);`,
             title: "Deploy, once",
             lang: "ts",
             text: "The writer's address is compiled into the program; any wallet can deploy it. Or deploy it from this page.",
-            code: `const sigma = await SigmaBuffer.deploy({ authority: signer.address }, { rpc }).send([signer]);`,
+            code: `const sigma = await SigmaBuffer
+    .deploy({ authority: signer.address }, { rpc })
+    .send([signer]);`,
         },
         {
             title: "Publish",
             lang: "ts",
             text: "One account at a fixed address. Publishing again sends only the chunks that changed.",
-            code: `const buffer = await sigma.write(table, { seed: "table" }).send([signer]);`,
+            code: `const buffer = await sigma
+    .write(table, { seed: "table" })
+    .send([signer]);`,
         },
         {
             title: "Read",

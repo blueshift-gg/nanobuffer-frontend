@@ -9,8 +9,8 @@ export function Compare({ variant }: { variant: Variant }) {
     const nano = metrics("nano");
     const sigma = metrics("sigma");
     const rows: [string, React.ReactNode, React.ReactNode][] = [
-        ["Access", "Permissionless: any wallet makes buffers it alone can write", "Permissioned: only your key can write"],
-        ["Program", "One shared program", "Your own, deployed from your browser"],
+        ["Access", "Any wallet; each buffer is writable only by the wallet that made it", "Only the key compiled into your program"],
+        ["Program", "One shared program", "Your own copy"],
         ["Buffer", "32-byte authority, then your data", "Just your data"],
         ["Your program checks", "The bytes themselves", "That your program owns the account"],
         ["Setup", "None", `One deploy, about ${sol(SIGMABUFFER_DEPOSIT)}, mostly a deposit`],

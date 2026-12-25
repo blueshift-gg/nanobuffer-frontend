@@ -5,7 +5,6 @@ import { AsciiLogo } from "./Ascii";
 import { HeroCode } from "./HeroCode";
 import { Footer } from "./Footer";
 import { PixelIcon } from "./Pixel";
-import { Stats } from "./Stats";
 import { PermissionHeadline, PermissionSwitch } from "./Permission";
 import type { Variant } from "./Code";
 
@@ -41,12 +40,11 @@ export function App() {
                     <div className="hero-text">
                         <PermissionHeadline variant={variant} />
                         <PermissionSwitch variant={variant} onChange={setVariant} />
-                        <Stats variant={variant} />
-                        <HeroCode />
                         <div className="hero-cta">
                             <a className="btn btn-go" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Create a buffer</a>
                             <a className="btn" href="/docs/">Read the docs</a>
                         </div>
+                        <HeroCode />
                     </div>
                 </section>
 
@@ -54,8 +52,8 @@ export function App() {
 
                 <section className="section" id="compare" aria-labelledby="compare-title">
                     <header className="rail">
-                        <h2 id="compare-title">Not sure which?</h2>
-                        <p className="lede">Both store the same buffers. The difference is permission: who's allowed to write them.</p>
+                        <h2 id="compare-title">Which program</h2>
+                        <p className="lede">Same buffers. The difference is who can write them.</p>
                         <button type="button" className="btn" onClick={() => { setVariant(variant === "nano" ? "sigma" : "nano"); document.getElementById("top")?.scrollIntoView({ behavior: "smooth" }); }}>
                             Switch to {variant === "nano" ? "sigmabuffer" : "nanobuffer"}
                         </button>
