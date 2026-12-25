@@ -538,3 +538,10 @@ body { overflow-x: clip; }
 /* Section intros run the full width of the column. */
 .section .rail { justify-items: stretch; }
 .section .rail .lede, .section .rail-note { max-width: none; }
+/* Steps: the words lead, the code supports. */
+@media (min-width: 761px) {
+    .how li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.4rem 4rem; align-items: center; }
+    .how h3 { font-size: 1.75rem; }
+    .how p { font-size: 1.0625rem; max-width: 30rem; }
+    .how .code-win pre { font-size: 0.8125rem; }
+}

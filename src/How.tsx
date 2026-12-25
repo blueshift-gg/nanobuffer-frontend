@@ -53,7 +53,10 @@ await nano
             title: "Read",
             lang: "rust",
             text: "Only your key can write, so checking that your program owns the account is the whole check.",
-            code: `let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;`,
+            code: `let table = SigmaBuffer::from_account_view(
+    buffer,
+    &MY_SIGMABUFFER,
+)?;`,
         },
     ],
 };
