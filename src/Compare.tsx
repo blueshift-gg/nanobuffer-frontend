@@ -12,11 +12,11 @@ export function Compare({ variant }: { variant: Variant }) {
         ["Access", "Permissionless: any wallet makes buffers it alone can write", "Permissioned: only your key can write"],
         ["Program", "One shared program", "Your own, deployed from this page"],
         ["Buffer", "32-byte authority, then your data", "Just your data"],
-        ["Your program checks", "The authority", "That your program owns it"],
+        ["Your program checks", "The bytes themselves", "That your program owns the account"],
         ["Setup", "None", `One deploy, about ${sol(SIGMABUFFER_DEPOSIT)}, mostly a deposit`],
         ["Program size", `${nano.bytes} bytes`, `${sigma.bytes} bytes`],
         ["Per write", nano.units, sigma.units],
-        ["In code", <>the default</>, <>pass your program's address as <code>program</code></>],
+        ["In code", <code>new NanoBuffer(options)</code>, <code>new SigmaBuffer(program, options)</code>],
     ];
     return (
         <div className="compare-wrap">

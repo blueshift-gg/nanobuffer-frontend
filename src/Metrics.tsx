@@ -6,16 +6,20 @@ import type { Variant } from "./Code";
 declare const __NANOBUFFER_BYTES__: number;
 
 const PLACEHOLDER = "11111111111111111111111111111112" as Address;
+// A program can't pay fees, so the plan's signer is another key.
+const SIGNER = "11111111111111111111111111111113" as Address;
 
 /** Headline numbers, read from the SDK's own plans and the built programs so they can't drift. */
 async function compute(variant: Variant) {
     // Nothing is sent: the plan needs no network, only an account that reads as absent.
     const transport = { send: async () => {}, read: async () => null };
     const offline = variant === "nano" ? new NanoBuffer({ transport }) : new SigmaBuffer(PLACEHOLDER, { transport });
-    const units = async (bytes: number, chunk: number) =>
-        getTransactionMessageComputeUnitLimit((await offline.write(new Uint8Array(bytes), { seed: "metrics" }).transactions([PLACEHOLDER])).transactions[chunk]!)!;
-    // The smallest write, and the biggest: one full 4096-byte transaction.
-    const [minUnits, maxUnits] = await Promise.all([units(1, 0), units(64 * 1024, 1)]);
+    const plan = async (bytes: number) => (await offline.write(new Uint8Array(bytes), { seed: "metrics" }).transactions([SIGNER])).transactions;
+    const limit = (transaction: Awaited<ReturnType<typeof plan>>[number]) => getTransactionMessageComputeUnitLimit(transaction)!;
+    // The biggest write is one full 4096-byte transaction. The smallest is one byte: the chunk after a full first one.
+    const full = await plan(64 * 1024);
+    const first = full[0]!.instructions.at(-1)!.data!.length - 4;
+    const [minUnits, maxUnits] = [limit((await plan(first + 1))[1]!), limit(full[1]!)];
     return {
         bytes: variant === "nano" ? __NANOBUFFER_BYTES__ : SigmaBuffer.bytecode(PLACEHOLDER).length,
         units: `${minUnits}–${maxUnits} CU`,

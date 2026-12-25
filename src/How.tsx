@@ -33,8 +33,7 @@ await nano.close(...open.map((b) => b.address)).send([signer]);`,
             title: "Deploy, once",
             lang: "ts",
             text: "The writer's address is compiled into the program; any wallet can deploy it. Or deploy it from this page.",
-            code: `const deployment = await getSigmaBufferDeployment({ authority, deployer });
-await client.sendTransaction(deployment.instructions);`,
+            code: `const sigma = await SigmaBuffer.deploy({ authority: signer.address }, { rpc }).send([signer]);`,
         },
         {
             title: "Publish",

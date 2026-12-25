@@ -43,7 +43,7 @@ export function Footer({ cluster }: { cluster?: Cluster }) {
             links: [
                 { label: "Docs", href: "/docs/" },
                 { label: "GitHub", href: REPO },
-                { label: "Audit notes", href: `${REPO}/blob/main/AUDIT.md` },
+                { label: "Audit notes", href: `${REPO}/blob/master/AUDIT.md` },
                 { label: "Program on explorer", href: explorerUrl(cluster ?? CLUSTERS.mainnet, "address", NANOBUFFER_PROGRAM_ADDRESS) },
             ],
         },
