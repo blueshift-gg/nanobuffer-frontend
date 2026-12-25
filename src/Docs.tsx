@@ -2,24 +2,33 @@ import { Header, useVariant } from "./Header";
 import { useEffect, useState } from "react";
 import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
 import { highlight } from "./Code";
+import { LangIcon } from "./LangIcon";
 import { Footer } from "./Footer";
 import { metrics } from "./Metrics";
 import { PixelIcon } from "./Pixel";
 
 const REPO = "https://github.com/blueshift-gg/nanobuffer";
 
-const SECTIONS = [
-    { id: "start", title: "Quickstart" },
-    { id: "choose", title: "Which program" },
-    { id: "typescript", title: "In your client" },
-    { id: "rust", title: "In your program" },
-    { id: "deploy", title: "Your own sigmabuffer" },
-    { id: "nanobuffer", title: "nanobuffer program" },
-    { id: "sigmabuffer", title: "sigmabuffer program" },
-    { id: "security", title: "Security" },
-] as const;
+const GROUPS = [
+    { title: "Get started", sections: [
+        { id: "start", title: "Quickstart", text: "Install, write from your client, read in your program." },
+        { id: "choose", title: "Which program", text: "nanobuffer or sigmabuffer, by who may write." },
+    ] },
+    { title: "SDK", sections: [
+        { id: "typescript", title: "In your client", text: "Every call, what it returns, and how a failed run resumes." },
+        { id: "rust", title: "In your program", text: "Read the data in one line. Write or close by CPI." },
+        { id: "deploy", title: "Your own sigmabuffer", text: "One transaction deploys a copy with your key compiled in." },
+    ] },
+    { title: "Reference", sections: [
+        { id: "nanobuffer", title: "nanobuffer program", text: "Accounts, instructions, compute units and errors." },
+        { id: "sigmabuffer", title: "sigmabuffer program", text: "The two instructions of your own copy." },
+        { id: "security", title: "Security", text: "What the authority proves, and how the programs were tested." },
+    ] },
+];
+const SECTIONS = GROUPS.flatMap((g) => g.sections);
+const LANGS = { ts: "TypeScript", rust: "Rust", sh: "Terminal" } as const;
 
-function Code({ children, lang }: { children: string; lang?: string }) {
+function Code({ children, lang = "sh" }: { children: string; lang?: keyof typeof LANGS }) {
     const [copied, setCopied] = useState(false);
     const copy = () => {
         navigator.clipboard?.writeText(children);
@@ -27,9 +36,12 @@ function Code({ children, lang }: { children: string; lang?: string }) {
         setTimeout(() => setCopied(false), 1500);
     };
     return (
-        <div className="doc-code">
+        <div className="code-win doc-code">
+            <div className="code-head">
+                {lang !== "sh" && <LangIcon lang={lang} size={14} />} {LANGS[lang]}
+                <button type="button" className="doc-copy" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
+            </div>
             <pre><code data-lang={lang}>{highlight(children)}</code></pre>
-            <button type="button" className="doc-copy" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
         </div>
     );
 }
@@ -48,6 +60,14 @@ function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
 /** Highlights the section being read in the side navigation. */
 function useActiveSection() {
     const [active, setActive] = useState<string>(SECTIONS[0].id);
+    const [headings, setHeadings] = useState<{ id: string; text: string }[]>([]);
+    // The right-hand list: the subsections of the section being read.
+    useEffect(() => {
+        setHeadings([...document.querySelectorAll<HTMLElement>(`#${active} h3`)].map((h, i) => {
+            h.id ||= `${active}-${i + 1}`;
+            return { id: h.id, text: h.textContent ?? "" };
+        }));
+    }, [active]);
     useEffect(() => {
         const io = new IntersectionObserver(
             (entries) => {
@@ -59,11 +79,11 @@ function useActiveSection() {
         SECTIONS.forEach((s) => { const el = document.getElementById(s.id); if (el) io.observe(el); });
         return () => io.disconnect();
     }, []);
-    return active;
+    return { active, headings };
 }
 
 export function Docs() {
-    const active = useActiveSection();
+    const { active, headings } = useActiveSection();
     const [variant] = useVariant();
     const nano = metrics("nano");
     const sigma = metrics("sigma");
@@ -72,12 +92,17 @@ export function Docs() {
             <Header variant={variant} current="docs" />
 
             <div className="docs">
-                <nav className="docs-nav" aria-label="On this page">
-                    <ul>
-                        {SECTIONS.map((s) => (
-                            <li key={s.id}><a href={`#${s.id}`} className={active === s.id ? "on" : ""} aria-current={active === s.id ? "location" : undefined}>{s.title}</a></li>
+                <nav className="docs-nav" aria-label="Docs">
+                    <div className="docs-side">
+                        {GROUPS.map((g) => (
+                            <ul key={g.title}>
+                                <li className="docs-group">{g.title}</li>
+                                {g.sections.map((s) => (
+                                    <li key={s.id}><a href={`#${s.id}`} className={active === s.id ? "on" : ""} aria-current={active === s.id ? "location" : undefined}>{s.title}</a></li>
+                                ))}
+                            </ul>
                         ))}
-                    </ul>
+                    </div>
                 </nav>
 
                 <main className="docs-body">
@@ -86,6 +111,12 @@ export function Docs() {
                         Write your Solana program as if transactions had no size limit. A transaction carries about 1 KB of instruction data (4 KB with version 1); an account holds up to 10 MB.
                         nanobuffer turns an account into an input.
                     </p>
+
+                    <div className="doc-cards">
+                        {SECTIONS.filter((s) => ["start", "choose", "typescript", "rust"].includes(s.id)).map((s) => (
+                            <a key={s.id} href={`#${s.id}`}><b>{s.title}</b><span>{s.text}</span></a>
+                        ))}
+                    </div>
 
                     <section id="start">
                         <h2>Quickstart</h2>
@@ -257,6 +288,14 @@ const again = new SigmaBuffer(sigma.program, { rpc });`}</Code>
                         </ul>
                     </section>
                 </main>
+
+                <aside className="docs-toc" aria-label="On this page">
+                    <div>
+                        <p>On this page</p>
+                        <a href={`#${active}`} className="on">{SECTIONS.find((s) => s.id === active)?.title}</a>
+                        {headings.map((h) => <a key={h.id} href={`#${h.id}`} className="sub">{h.text}</a>)}
+                    </div>
+                </aside>
             </div>
 
             <Footer />
