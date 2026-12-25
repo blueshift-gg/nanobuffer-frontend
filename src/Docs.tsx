@@ -201,10 +201,10 @@ const nano = new NanoBuffer({ rpc });`}</Code>
                         <Table
                             head={["Call", ".send resolves to", "Taken apart"]}
                             rows={[
-                                [<code>{"nano.write(data, (data) => instructions)"}</code>, "your transaction's signature", <code>.transactions([signer])</code>],
-                                [<code>{"nano.write(data, { seed })"}</code>, "the buffer, which stays open", <code>.transactions([signer])</code>],
-                                [<code>nano.close(buffer)</code>, "", <code>.instructions([signer])</code>],
-                                [<code>nano.assign(buffer, newAuthority)</code>, "", <code>.instruction([signer])</code>],
+                                [<code>{"nano.write(data, (data) => instructions)"}</code>, "your transaction's signature", <code>.transactions([signer]), .instructions([signer])</code>],
+                                [<code>{"nano.write(data, { seed })"}</code>, "the buffer, which stays open", <code>.transactions([signer]), .instructions([signer])</code>],
+                                [<code>nano.close(buffer)</code>, "", <code>.transactions([signer]), .instructions([signer])</code>],
+                                [<code>nano.assign(buffer, newAuthority)</code>, "", <code>.transaction([signer]), .instruction([signer])</code>],
                                 [<code>nano.read(address)</code>, "the data, or null (no .send)", ""],
                                 [<code>nano.list(authority)</code>, "what the key has open, with deposits (no .send)", ""],
                             ]}
