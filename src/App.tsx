@@ -65,7 +65,7 @@ export function App() {
                         <h2 id="install-title">Install</h2>
                         <p className="lede">The SDK for your client, the crate for your program. Then follow the <a className="link" href={`/docs/${programQuery(variant)}#start`}>quickstart</a>.</p>
                     </header>
-                    <Install />
+                    <Install variant={variant} />
                 </section>
             </main>
             <Footer />

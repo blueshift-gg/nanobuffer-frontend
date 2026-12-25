@@ -1,13 +1,13 @@
 import { useState } from "react";
+import type { Variant } from "./Code";
 import { LangIcon } from "./LangIcon";
 
-const INSTALL: { lang: "ts" | "rust"; cmd: string }[] = [
-    { lang: "ts", cmd: "npm i @blueshift-gg/nanobuffer" },
-    { lang: "rust", cmd: "cargo add nanobuffer" },
-];
-
 /** The two install commands: the SDK for your app, the crate for your program. */
-export function Install() {
+export function Install({ variant }: { variant: Variant }) {
+    const INSTALL: { lang: "ts" | "rust"; cmd: string }[] = [
+        { lang: "ts", cmd: "npm i @blueshift-gg/nanobuffer" },
+        { lang: "rust", cmd: variant === "nano" ? "cargo add nanobuffer" : "cargo add sigmabuffer" },
+    ];
     const [copied, setCopied] = useState("");
     const copy = (cmd: string) => {
         navigator.clipboard?.writeText(cmd);

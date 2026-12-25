@@ -122,7 +122,8 @@ export function Docs() {
                         <h2>Quickstart</h2>
                         <h3>1. Install</h3>
                         <Code>{`npm i @blueshift-gg/nanobuffer @solana/kit   # your client
-cargo add nanobuffer                         # your program`}</Code>
+cargo add nanobuffer                         # your program
+cargo add sigmabuffer                        # your program, reading your own sigmabuffer`}</Code>
                         <h3>2. Write from your client</h3>
                         <p>
                             If the proof fits the transaction, it travels inline. If not, it is written to a buffer
@@ -223,10 +224,11 @@ await nano.close(...open.map((b) => b.address)).send([signer]);`}</Code>
                         <Code lang="rust">{`let proof = Data::from_instruction(inline, accounts)?;      // inline, or [buffer] after your own accounts
 let buffer = NanoBuffer::from_account_view(buffer)?;        // owner check; data(), authority()
 let proof = buffer.frozen(holder.address())?;               // the authority is your PDA: nobody else can change it
-let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;`}</Code>
+let table = SigmaBuffer::from_account_view(buffer, &MY_SIGMABUFFER)?;   // sigmabuffer crate`}</Code>
                         <p>
                             CPI: <code>NanoBuffer::write</code>, <code>close</code>, <code>assign</code> and <code>SigmaBuffer::write</code>, <code>close</code>, each with a{" "}
-                            <code>_signed</code> twin. Without pinocchio: <code>nanobuffer::parse(owner, &amp;bytes)?</code>.
+                            <code>_signed</code> twin. Without pinocchio: <code>nanobuffer::parse(owner, &amp;bytes)?</code>. <code>SigmaBuffer</code> is in its own crate,{" "}
+                            <code>cargo add sigmabuffer</code>.
                         </p>
                     </section>
 
