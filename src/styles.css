@@ -787,10 +787,9 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
 /* The waiting logo is the switch: its half of the stage, and its tag in the corner. */
 .deck-switch { position: absolute; left: 44%; top: 46%; right: calc(-1 * var(--room)); bottom: calc(-1 * var(--room)); display: flex; align-items: flex-end; justify-content: flex-end; padding: 1.1rem; border: 0; background: none; font: inherit; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .deck-switch .deck-tag { color: var(--text); transition: color 220ms; }
-.deck-go { display: inline-flex; gap: 0.5em; margin-left: 0.5em; padding: 0.55em 0.85em; border: 1px solid color-mix(in srgb, var(--own) 45%, var(--line)); border-radius: 999px; color: var(--own); transition: color 220ms, border-color 220ms, background 220ms, transform 180ms; }
-.deck-go > span { transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.deck-try { display: inline-flex; align-items: center; gap: 0.55em; }
+.deck-go { display: inline-flex; align-items: center; gap: 0.55em; padding: 0.55em 0.85em; border: 1px solid color-mix(in srgb, var(--own) 45%, var(--line)); border-radius: 999px; color: var(--own); transition: color 220ms, border-color 220ms, background 220ms, transform 180ms; }
 .deck-switch.hot .deck-go { color: #000; background: var(--own); border-color: var(--own); }
-.deck-switch.hot .deck-go > span { transform: translateX(3px); }
 .deck-switch:active .deck-go { transform: scale(0.96); }
 .deck-switch:focus-visible .deck-go { outline: 2px solid var(--own); outline-offset: 3px; }
 @media (max-width: 880px) {
@@ -800,7 +799,7 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
     .stage { margin-bottom: 3.25rem; }
     .deck-switch { padding: 0; left: 0; bottom: -3.25rem; }
     .deck-switch .deck-tag { flex-direction: column; align-items: flex-end; gap: 0.5rem; }
-    .deck-go { margin-left: 0; }
+
 }
 
 /* The header mark follows the chosen program. */
