@@ -1,3 +1,4 @@
+import { fmtBytes } from "./solana";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction, TransactionSigner } from "@solana/kit";
 import { NanoBuffer, type WritePlan } from "@sdk";
@@ -337,10 +338,3 @@ function groupCells(cells: CellState[], max: number): CellState[] {
     }
     return out;
 }
-
-export function fmtBytes(n: number): string {
-    if (n < 1024) return `${n} bytes`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
-    return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
-

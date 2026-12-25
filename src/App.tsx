@@ -1,33 +1,34 @@
-import { useEffect, useState } from "react";
-import { AsciiLogo } from "./Ascii";
-import { HeroCode } from "./HeroCode";
+import { Demo } from "./Demo";
 import { Footer } from "./Footer";
 import { Header, programQuery, useVariant } from "./Header";
-import { PermissionHeadline, PermissionExplain } from "./Permission";
+import { metrics } from "./Metrics";
 
-/** The landing page: one screen. Everything else lives in the docs and on the create page. */
+const HEADLINE = {
+    nano: <>Send your program more than a <em>transaction</em> can hold.</>,
+    sigma: <>Publish data only <em>your key</em> can write.</>,
+};
+
+/** The landing page: what it does, what one call costs, and the two lines of code. */
 export function App() {
     const [variant, setVariant] = useVariant();
-    // The logo behind the text comes forward for a moment when you switch program or copy a command.
-    const [surge, setSurge] = useState(0);
-    useEffect(() => {
-        if (!surge) return;
-        const t = setTimeout(() => setSurge(0), 1200);
-        return () => clearTimeout(t);
-    }, [surge]);
-    const pick = (v: typeof variant) => { setVariant(v); setSurge((n) => n + 1); };
+    const m = metrics(variant);
     return (
         <>
-            <Header variant={variant} onVariant={pick} />
-            <main className={`landing page-${variant}${surge ? " surge" : ""}`}>
-                <AsciiLogo face={variant} />
-                <PermissionHeadline variant={variant} />
-                <PermissionExplain variant={variant} />
-                <HeroCode onCopy={() => setSurge((n) => n + 1)} />
-                <div className="hero-cta">
-                    <a className="btn btn-go" href={`/create/${programQuery(variant)}`}>Create a buffer</a>
-                    <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
+            <Header variant={variant} onVariant={setVariant} />
+            <main className={`landing page-${variant}`}>
+                <div className="pitch">
+                    <h1>{HEADLINE[variant]}</h1>
+                    <ul className="facts">
+                        <li><b>{m.bytes}-byte</b> program</li>
+                        <li><b>{m.units}</b> per write</li>
+                        <li>Deposit <b>back</b> on close</li>
+                    </ul>
+                    <div className="hero-cta">
+                        <a className="btn btn-go" href={`/create/${programQuery(variant)}`}>Create a buffer</a>
+                        <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
+                    </div>
                 </div>
+                <Demo variant={variant} />
             </main>
             <Footer />
         </>

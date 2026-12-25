@@ -4,7 +4,7 @@ import { NanoBuffer } from "@sdk";
 import { SigmaBuffer } from "@sdk/sigma";
 import { withTimeout } from "./accounts";
 import { bestVersion, explorerUrl, getAccountBytes, land, signBatch, sol, withLimits, type BatchSigner, type Cluster, type Rpc } from "./solana";
-import { fmtBytes } from "./Uploader";
+import { fmtBytes } from "./solana";
 import { short } from "./wallet";
 import type { Variant } from "./Code";
 
