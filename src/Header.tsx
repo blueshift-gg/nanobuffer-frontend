@@ -25,9 +25,8 @@ export function Header({ variant, current, children }: { variant: Variant; curre
     );
     return (
         <header className={`bar page-${variant}`} id="top">
-            <a className="mark" href={`/${programQuery(variant)}`} aria-label="nanobuffer home">
-                <PixelIcon name="nano" size={18} />
-                nanobuffer
+            <a className="mark" href={`/${programQuery(variant)}`} aria-label={`${variant}buffer home`}>
+                <span className="mark-face" key={variant}><PixelIcon name={variant} size={18} />{variant}buffer</span>
             </a>
             <nav className="bar-right">
                 {link("docs", "Docs")}
