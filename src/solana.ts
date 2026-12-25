@@ -6,17 +6,19 @@ import {
     getBase64EncodedWireTransaction,
     getSignatureFromTransaction,
     partiallySignTransaction,
-    pipe,
+    setTransactionMessageComputeUnitLimit,
     setTransactionMessageFeePayer,
-    setTransactionMessageConfig,
     setTransactionMessageLifetimeUsingBlockhash,
+    setTransactionMessageLoadedAccountsDataSizeLimit,
     type Address,
     type Instruction,
     type KeyPairSigner,
     type Signature,
     type Transaction,
+    type TransactionMessage,
+    type TransactionVersion,
 } from "@solana/kit";
-import { NANOBUFFER_ERRORS, getSetComputeUnitLimitInstruction, getSetLoadedAccountsDataSizeLimitInstruction, type TransactionVersion, type V1TransactionConfig } from "@sdk";
+import { NANOBUFFER_ERRORS, type UploadTransaction } from "@sdk";
 
 export type ClusterId = "mainnet" | "devnet" | "localnet";
 
@@ -81,7 +83,11 @@ export function keypairBatchSigner(signer: KeyPairSigner, label: string): BatchS
 /** v1 (4096-byte transactions) when the signer supports it, else v0 (1232). */
 export const bestVersion = (signer: BatchSigner): 0 | 1 => (signer.versions.includes(1) ? 1 : 0);
 
-export type TransactionInput = Instruction[] | { instructions: Instruction[]; config?: V1TransactionConfig };
+/** Bare instructions, or a message that already has its fee payer and limits. */
+export type TransactionInput = Instruction[] | UploadTransaction;
+
+const messageFor = (payer: Address, instructions: Instruction[], version: 0 | 1): UploadTransaction =>
+    setTransactionMessageFeePayer(payer, appendTransactionMessageInstructions(instructions, createTransactionMessage({ version }) as TransactionMessage));
 
 export interface SignedBatch {
     transactions: Transaction[];
@@ -101,28 +107,9 @@ export async function signBatch(
     version: 0 | 1 = 0,
 ): Promise<SignedBatch> {
     const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
-    const unsigned = inputs.map((input) => {
-        const { instructions, config } = Array.isArray(input) ? { instructions: input, config: undefined } : input;
-        if (version === 1) {
-            return compileTransaction(
-                pipe(
-                    createTransactionMessage({ version: 1 }),
-                    (m) => setTransactionMessageFeePayer(authority.address, m),
-                    (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
-                    (m) => (config ? setTransactionMessageConfig(config, m) : m),
-                    (m) => appendTransactionMessageInstructions(instructions, m),
-                ),
-            );
-        }
-        return compileTransaction(
-            pipe(
-                createTransactionMessage({ version: 0 }),
-                (m) => setTransactionMessageFeePayer(authority.address, m),
-                (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
-                (m) => appendTransactionMessageInstructions(instructions, m),
-            ),
-        );
-    });
+    const unsigned = inputs.map((input) =>
+        compileTransaction(setTransactionMessageLifetimeUsingBlockhash(blockhash, Array.isArray(input) ? messageFor(authority.address, input, version) : input) as Parameters<typeof compileTransaction>[0]),
+    );
     let signed = await authority.signAll(unsigned);
     if (extra.length) {
         signed = await Promise.all(
@@ -215,14 +202,12 @@ export async function isExecutable(rpc: Rpc, address: Address): Promise<boolean>
     return !!value?.executable;
 }
 
-/**
- * Explicit compute and loaded-data limits for a transaction no planner built
- * (closes, program management). v1 transactions carry them in the config; v0
- * as Compute Budget instructions.
- */
-export function withLimits(instructions: Instruction[], version: 0 | 1, units: number, loadedBytes: number): TransactionInput {
+/** A transaction no plan built (closes), with explicit compute and loaded-data limits. */
+export function withLimits(payer: Address, instructions: Instruction[], version: 0 | 1, units: number, loadedBytes: number): UploadTransaction {
     const page = 32 * 1024;
     const loaded = Math.min(64 * 1024 * 1024, Math.ceil((loadedBytes + 64 * 1024) / page) * page);
-    if (version === 1) return { instructions, config: { computeUnitLimit: units, loadedAccountsDataSizeLimit: loaded } };
-    return [getSetComputeUnitLimitInstruction(units), getSetLoadedAccountsDataSizeLimitInstruction(loaded), ...instructions];
+    return setTransactionMessageLoadedAccountsDataSizeLimit(loaded, setTransactionMessageComputeUnitLimit(units, messageFor(payer, instructions, version)));
 }
+
+export const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+export const sha256 = async (bytes: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));

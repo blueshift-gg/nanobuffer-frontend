@@ -7,44 +7,47 @@ type Step = { title: string; lang: "ts" | "rust"; text: string; code: string };
 const STEPS: Record<Variant, Step[]> = {
     nano: [
         {
-            title: "Upload",
+            title: "Send",
             lang: "ts",
-            text: "Your app writes every chunk at once, resends what doesn't land, and checks the sha256.",
-            code: `const buf = await NanoBuffer.create(data, { authority });
-await buf.upload({ send, read });`,
+            text: "If the argument fits the transaction it travels inline. If not, it is uploaded first, and your instruction and the buffer's close go in one transaction.",
+            code: `await sendWithArgument(client, proof, (argument) => [
+    { programAddress, accounts: argument.accounts, data: argument.data },
+]);`,
         },
         {
             title: "Read",
             lang: "rust",
-            text: "Your program borrows it in place. Passing the authority you expect is the check.",
-            code: `let buf = NanoBuffer::from_account_view(account, &MY_AUTHORITY)?;
-let data = buf.data();`,
+            text: "One line either way. A buffer counts only if its authority signed.",
+            code: `let proof = nanobuffer::argument(inline, accounts)?;`,
         },
-        { title: "Close", lang: "ts", text: "The deposit goes back to the authority.", code: `await send(buf.close());` },
+        {
+            title: "Recover",
+            lang: "ts",
+            text: "If a run dies, run it again: only what is missing is sent. Or list what holds a deposit and close it.",
+            code: `const open = await findBuffers(client.rpc, { authority });
+await closeBuffers(client, open);`,
+        },
     ],
     sigma: [
         {
             title: "Deploy, once",
             lang: "ts",
             text: "The writer's address is compiled into the program; any wallet can deploy it. Or deploy it from this page.",
-            code: `const d = await getSigmaBufferDeployment({ authority: writer, deployer: wallet, rent });
-for (const ixs of d.transactions) await send(ixs);`,
+            code: `const deployment = await getSigmaBufferDeployment({ authority, deployer });
+await client.sendTransaction(deployment.instructions);`,
         },
         {
-            title: "Upload",
+            title: "Publish",
             lang: "ts",
-            text: "Every chunk at once, resends what doesn't land, checks the sha256.",
-            code: `const buf = await SigmaBuffer.create(data, { authority, programAddress });
-await buf.upload({ send, read });`,
+            text: "One account at a fixed address. Publishing again sends only the chunks that changed.",
+            code: `const buffer = await publish(client, "table", table, { program });`,
         },
         {
             title: "Read",
             lang: "rust",
-            text: "Only your key can write, so checking your program owns it is the whole check.",
-            code: `let buf = SigmaBuffer::from_account_view(account, &MY_SIGMABUFFER)?;
-let data = buf.data();`,
+            text: "Only your key can write, so checking that your program owns the account is the whole check.",
+            code: `let data = nanobuffer::sigma::read(buffer, &MY_SIGMABUFFER)?;`,
         },
-        { title: "Close", lang: "ts", text: "The deposit goes back to you.", code: `await send(buf.close());` },
     ],
 };
 
@@ -53,10 +56,9 @@ export function HowItWorks({ variant }: { variant: Variant }) {
         <section className="section" id="how" aria-labelledby="how-title">
             <header className="rail">
                 <h2 id="how-title">How it works</h2>
-                <p className="lede">{variant === "nano" ? "Upload from your app, read from your program, close when you're done." : "Deploy once. Then upload from your app, read from your program, close when you're done."}</p>
+                <p className="lede">{variant === "nano" ? "Send from your app, read in your program. The deposit comes back in the same transaction." : "Deploy once. Then publish from your backend and read in your program."}</p>
                 <p className="rail-note">
-                    <code>send</code> and <code>read</code> are a few lines of Kit or web3.js. Every option and error is in the{" "}
-                    <a className="link" href="/docs/">docs</a>.
+                    Every option and error is in the <a className="link" href="/docs/">docs</a>.
                 </p>
             </header>
             <ol className="how section-body">

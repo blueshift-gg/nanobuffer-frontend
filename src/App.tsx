@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createSolanaRpc, type Address } from "@solana/kit";
-import { NANOBUFFER_PROGRAM_ADDRESS, NanoBuffer, type BufferPlannerOptions } from "@sdk";
+import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
 import { CLUSTERS, isExecutable, type BatchSigner, type ClusterId } from "./solana";
 import { SigmaPanel } from "./Sigma";
 import { Uploader } from "./Uploader";
@@ -60,7 +60,6 @@ export function App() {
         history.replaceState(null, "", url);
     };
 
-    const makeNano = useCallback((data: Uint8Array, opts: BufferPlannerOptions) => new NanoBuffer(data, opts), []);
     const onSigner = useCallback((s: BatchSigner | null) => setSigner(s), []);
     const connect = useCallback(() => setPicking(true), []);
     const onResult = useCallback(() => setRefresh((n) => n + 1), []);
@@ -93,7 +92,7 @@ export function App() {
                         <PermissionHeadline variant={variant} />
                         <PermissionSwitch variant={variant} onChange={setVariant} />
                         <Stats variant={variant} />
-                        <HeroCode variant={variant} />
+                        <HeroCode />
                     </div>
                 </section>
 
@@ -117,8 +116,6 @@ export function App() {
                                         signer={signer}
                                         programAddress={NANOBUFFER_PROGRAM_ADDRESS}
                                         blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Switch network at the top.` : undefined}
-                                        header={32}
-                                        makePlanner={makeNano}
                                         onConnect={connect}
                                         onResult={onResult}
                                     />

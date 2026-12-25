@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { address, isAddress, type Address } from "@solana/kit";
-import { getSigmaBufferDeployment, LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption, SigmaBuffer, type BufferPlannerOptions } from "@sdk";
+import { getSigmaBufferDeployment, SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { sigmaProgramInfo, type SigmaProgramInfo } from "./accounts";
 import { explorerUrl, isExecutable, land, signBatch, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
 import { Uploader, type UploaderProps } from "./Uploader";
@@ -64,8 +64,7 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
         return () => { live = false; };
     }, [cluster, rpc, wallet]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Rent is a fixed formula (the SDK's rentExemption), so no RPC calls for it.
-    const cost = rentExemption(LOADER_PROGRAM_SIZE) + rentExemption(LOADER_PROGRAMDATA_HEADER + PROGRAM_SIZE) + 5_000n; // one transaction, one signature
+    const cost = SIGMABUFFER_DEPOSIT + 5_000n; // one transaction, one signature
 
     const writerAddress = writer.trim();
     const writerOk = isAddress(writerAddress) && writerAddress !== ZERO_ADDRESS;
@@ -88,12 +87,11 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
             // your wallet, so your wallet is the transaction's only signer.
             const d = await getSigmaBufferDeployment({
                 authority: address(writerAddress),
-                deployer: { address: signer.address } as Parameters<typeof getSigmaBufferDeployment>[0]["deployer"],
-                rent: rentExemption,
+                deployer: signer.address,
                 immutable,
             });
             setDeploying("Approve the deploy in your wallet.");
-            const signed = await signBatch(rpc, signer, d.transactions, []);
+            const signed = await signBatch(rpc, signer, [d.instructions], []);
             setDeploying("Deploying it…");
             for (const tx of signed.transactions) await land(rpc, tx, signed.lastValidBlockHeight, "deploy");
             setDeploying("");
@@ -117,11 +115,6 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
         setPaste("");
         setPasting(false);
     }
-
-    const makePlanner = useCallback(
-        (data: Uint8Array, opts: BufferPlannerOptions) => new SigmaBuffer(data, { ...opts, programAddress: found!.program }),
-        [found],
-    );
 
     const foundWriter = found?.info?.writer ?? null;
 
@@ -213,8 +206,6 @@ export function SigmaPanel({ cluster, rpc, signer, onConnect, onProgram, onResul
                     rpc={rpc}
                     signer={signer}
                     programAddress={found.program}
-                    header={0}
-                    makePlanner={makePlanner}
                     onConnect={onConnect}
                     onResult={onResult}
                 />

@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Transaction } from "@solana/kit";
-import { MAX_ACCOUNT_SIZE, getBufferAddress, randomSeed, rentExemption, sha256, toHex, type BufferPlanner, type BufferPlannerOptions, type TransactionPlan } from "@sdk";
+import { closeBuffers, planUpload, publish, type KitClient, type UploadPlan, type UploadTransaction } from "@sdk";
 import {
     land,
-    REBROADCAST_MS,
     explorerUrl,
     getAccountBytes,
     bestVersion,
-    sendRaw,
+    sha256,
     signBatch,
-    sleep,
     sol,
+    toHex,
     type BatchSigner,
     type Cluster,
     type ErrorContext,
     type Rpc,
-    type SignedBatch,
 } from "./solana";
 
-type Planner = BufferPlanner & { close(): TransactionPlan };
+type Planner = UploadPlan;
+/** Largest account the runtime allows. */
+const MAX_ACCOUNT_SIZE = 10 * 1024 * 1024;
 type CellState = "todo" | "sent" | "landed" | "failed";
 type Phase = "empty" | "ready" | "signing" | "creating" | "writing" | "verifying" | "missing" | "done" | "closing" | "closed";
 
@@ -39,15 +39,14 @@ export interface UploaderProps {
     programAddress: Address | null;
     /** Why uploading isn't possible yet, if it isn't. */
     blocked?: string;
-    header: number;
-    makePlanner: (data: Uint8Array, opts: BufferPlannerOptions) => Planner;
     /** Opens the wallet picker. */
     onConnect: () => void;
     /** A buffer was created, filled and checked (with its data), or closed (null). */
     onResult?: (result: { address: Address; data: Uint8Array } | null) => void;
 }
 
-export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, header, makePlanner, onConnect, onResult }: UploaderProps) {
+export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, onConnect, onResult }: UploaderProps) {
+    const header = kind === "nanobuffer" ? 32 : 0;
     const [data, setData] = useState<Uint8Array | null>(null);
     const [name, setName] = useState("");
     const [mode, setMode] = useState<"text" | "file">("text");
@@ -57,7 +56,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const [error, setError] = useState("");
     const priority = priorityFor(cluster);
     const [buffer, setBuffer] = useState<{ address: Address } | null>(null);
-    const seedMemo = useRef("");
     const [missing, setMissing] = useState(0);
     const [hashes, setHashes] = useState<{ expected: string; actual: string } | null>(null);
     const [dragging, setDragging] = useState(false);
@@ -66,19 +64,23 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const version = signer ? bestVersion(signer) : 1;
     const busy = phase === "signing" || phase === "creating" || phase === "writing" || phase === "verifying" || phase === "closing";
 
-    // A planner with a placeholder buffer, just for counting transactions and sizing the strip.
-    const preview = useMemo(() => {
-        if (!data || !signer || !programAddress) return null;
-        try {
-            return makePlanner(data, { buffer: signer.address, seed: randomSeed(), authority: signer.address, version, microLamportsPerComputeUnit: priority });
-        } catch {
-            return null;
-        }
-    }, [data, signer, programAddress, priority, makePlanner, version]);
+    // The plan for this data and wallet: its buffer address, deposit and transactions.
+    const options = useMemo(
+        () => (signer && programAddress ? { authority: signer.address, program: programAddress, version, computeUnitPrice: priority } : null),
+        [signer, programAddress, priority, version],
+    );
+    const [preview, setPreview] = useState<Planner | null>(null);
+    useEffect(() => {
+        setPreview(null);
+        if (!data || !options) return;
+        let live = true;
+        planUpload(data, options).then((p) => live && setPreview(p), () => {});
+        return () => { live = false; };
+    }, [data, options]);
 
-    const shardCount = preview?.shards.length ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
+    const shardCount = preview?.writes.length ?? (data ? Math.max(1, Math.ceil(data.length / (version === 1 ? 3900 : 1000))) : 0);
     const tooBig = data ? data.length + header > MAX_ACCOUNT_SIZE : false;
-    const rent = data ? rentExemption(data.length + header) : null;
+    const rent = preview?.deposit ?? null;
 
     useEffect(() => {
         if (!data || busy || phase === "done" || phase === "closed") return;
@@ -113,167 +115,72 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
         else clear();
     }, [mode, text, editable]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const fees = preview ? BigInt(preview.shards.length + 1) * 5000n : 0n;
-    const mark = (indices: number[], state: CellState) =>
-        setCells((prev) => {
-            const next = prev.slice();
-            for (const i of indices) next[i] = state;
-            return next;
-        });
-
-    /** Times the still-missing chunks get re-signed after their blockhash expires. */
-    const RESIGN_ROUNDS = 3;
-
-    /** Fire-and-forget broadcast, at most IN_FLIGHT requests at once. */
-    async function broadcast(txs: Transaction[]) {
-        let next = 0;
-        await Promise.all(
-            Array.from({ length: IN_FLIGHT }, async () => {
-                while (next < txs.length) {
-                    await sendRaw(rpc, txs[next++]!).catch(() => {}); // the account tells us what landed
-                }
-            }),
-        );
-    }
-
+    const fees = preview ? BigInt(preview.writes.length + 1) * 5000n : 0n;
     /**
-     * Pushes every chunk on chain without watching transaction status: sign
-     * each chunk once, broadcast them all in parallel, then read the account,
-     * find the chunks whose bytes still don't match, and rebroadcast only those.
-     * Signed transactions are reused until their blockhash expires; only then
-     * are the missing ones re-signed (one wallet approval per batch).
+     * A Kit-shaped client over the connected wallet. The SDK hands each batch
+     * to the signer in one call, so the wallet asks once per batch.
      */
-    async function pushUntilComplete(planner: Planner, account: Address, presigned = new Map<number, Transaction>(), lastValid = 0n) {
-        const signed = presigned;
-        let validUntil = lastValid;
-        let resigns = 0;
-        for (;;) {
-            const onChain = await getAccountBytes(rpc, account);
-            if (!onChain) throw new Error("The buffer account isn't there any more. Start again.");
-            const missing = planner.missingShards(onChain);
-            const pending = new Set(missing);
-            setMissing(missing.length);
-            setCells(planner.shards.map((_, i) => (pending.has(i) ? (signed.has(i) ? "sent" : "todo") : "landed")));
-            if (!missing.length) return;
-
-            const height = await rpc.getBlockHeight({ commitment: "confirmed" }).send();
-            if (signed.size && height > validUntil) {
-                // Everything still signed is dead: re-sign what's missing.
-                if (resigns++ >= RESIGN_ROUNDS) {
-                    throw new Error(`${missing.length} chunk${missing.length === 1 ? "" : "s"} still didn't land after ${RESIGN_ROUNDS} retries. The network may be busy. Try again in a minute.`);
-                }
-                signed.clear();
-            }
-            const unsigned = missing.filter((i) => !signed.has(i));
-            for (let at = 0; at < unsigned.length; at += BATCH) {
-                const ids = unsigned.slice(at, at + BATCH);
+    const client = useMemo<KitClient | null>(() => {
+        if (!signer) return null;
+        const payer = {
+            address: signer.address,
+            modifyAndSignTransactions: async (txs: readonly Transaction[]) => {
                 setPhase("signing");
-                const batch = await signBatch(rpc, signer!, ids.map((i) => planner.shardWrite(i)), [], version);
-                setPhase("writing");
-                batch.transactions.forEach((tx, k) => signed.set(ids[k]!, tx));
-                validUntil = batch.lastValidBlockHeight;
-                mark(ids, "sent");
-                void broadcast(batch.transactions); // don't wait: start the next batch
-            }
-            if (!unsigned.length) void broadcast(missing.map((i) => signed.get(i)!));
-            await sleep(REBROADCAST_MS);
-        }
-    }
+                try {
+                    return await signer.signAll([...txs]);
+                } finally {
+                    setPhase("writing");
+                }
+            },
+        };
+        const sendTransaction = async (message: UploadTransaction) => {
+            const signed = await signBatch(rpc, signer, [message], [], version);
+            await land(rpc, signed.transactions[0]!, signed.lastValidBlockHeight, kind);
+        };
+        return { rpc, payer, sendTransaction } as unknown as KitClient;
+    }, [rpc, signer, version, kind]);
 
-    async function verify(planner: Planner, account: Address) {
-        setPhase("verifying");
-        const onChain = await getAccountBytes(rpc, account);
-        if (!onChain) throw new Error("The buffer account isn't there. Start again.");
-        const result = await planner.verify(onChain);
-        setHashes({ expected: toHex(result.expected), actual: toHex(result.actual) });
-        if (!result.ok) {
-            setMissing(planner.missingShards(onChain).length);
-            setPhase("missing");
-            throw new Error("The buffer doesn't match your data yet.");
-        }
-        setPhase("done");
-        onResult?.({ address: account, data: data! });
-    }
-
+    /** Uploads, or carries on: the SDK reads the account and sends only what is missing. */
     async function upload() {
-        if (!data || !signer || !programAddress) return;
+        if (!data || !client || !programAddress || !preview) return;
         setError("");
         setHashes(null);
         try {
-            // Buffers live at createWithSeed addresses. The seed is remembered per
-            // wallet and data, so if an upload is interrupted (a reload, a closed
-            // tab), adding the same data again carries on in the same buffer.
-            const memo = `nanobuffer:seed:${cluster.id}:${programAddress}:${signer.address}:${toHex(await sha256(data))}`;
-            seedMemo.current = memo;
-            const opts = (seed: string, address: Address) => ({ buffer: address, seed, authority: signer.address, version, microLamportsPerComputeUnit: priority });
-            const saved = recall(memo);
-            if (saved) {
-                const address = await getBufferAddress({ authority: signer.address, seed: saved, programAddress });
-                const planner = makePlanner(data, opts(saved, address));
-                const existing = await getAccountBytes(rpc, address);
-                if (existing?.length === planner.size) {
-                    setBuffer({ address });
-                    plannerRef.current = planner;
-                    setPhase("writing");
-                    await pushUntilComplete(planner, address);
-                    await verify(planner, address);
-                    return;
-                }
-            }
-
-            const seed = randomSeed();
-            const address = await getBufferAddress({ authority: signer.address, seed, programAddress });
-            setBuffer({ address });
-            const planner = makePlanner(data, opts(seed, address));
-            plannerRef.current = planner;
-            setCells(Array(planner.shards.length).fill("todo"));
-
-            // One approval covers the create transaction and the first writes.
-            setPhase("signing");
-            const lamports = rentExemption(planner.size);
-            const first = planner.shards.slice(1, BATCH).map((_, k) => k + 1);
-            const batch = await signBatch(rpc, signer, [planner.createAccount(lamports), ...first.map((i) => planner.shardWrite(i))], [], version);
-            const [create, ...writes] = batch.transactions;
-            remember(memo, seed);
-
-            // Create: rebroadcast until the account exists.
+            setBuffer({ address: preview.address });
+            plannerRef.current = preview;
+            setCells(Array(preview.writes.length).fill("todo"));
             setPhase("creating");
-            mark([0], "sent");
-            await land(rpc, create!, batch.lastValidBlockHeight, kind, async () => !!(await getAccountBytes(rpc, address)));
-
-            setPhase("writing");
-            const presigned = new Map(writes.map((tx, k) => [first[k]!, tx]));
-            void broadcast(writes);
-            await pushUntilComplete(planner, address, presigned, batch.lastValidBlockHeight);
-            await verify(planner, address);
+            // The buffer's name comes from the data, so the same data carries on in the same buffer after a reload.
+            await publish(client, preview.seed, data, {
+                program: programAddress,
+                version,
+                computeUnitPrice: priority,
+                concurrency: IN_FLIGHT,
+                onProgress: ({ missing }) => {
+                    const pending = new Set(missing);
+                    setMissing(missing.length);
+                    setCells(preview.writes.map((_, i) => (pending.has(i) ? "sent" : "landed")));
+                },
+            });
+            setPhase("verifying");
+            const onChain = await getAccountBytes(rpc, preview.address);
+            if (!onChain) throw new Error("The buffer account isn't there. Start again.");
+            setHashes({ expected: toHex(await sha256(data)), actual: toHex(await sha256(onChain.subarray(header))) });
+            setPhase("done");
+            onResult?.({ address: preview.address, data });
         } catch (e) {
             fail(e);
         }
     }
-
-    async function resend() {
-        const planner = plannerRef.current;
-        if (!planner || !buffer) return;
-        setError("");
-        try {
-            setPhase("writing");
-            await pushUntilComplete(planner, buffer.address);
-            await verify(planner, buffer.address);
-        } catch (e) {
-            fail(e);
-        }
-    }
+    const resend = upload;
 
     async function close() {
-        const planner = plannerRef.current;
-        if (!planner || !signer) return;
+        const plan = plannerRef.current;
+        if (!client || !plan || !programAddress) return;
         setError("");
         try {
             setPhase("closing");
-            const signed = await signBatch(rpc, signer, [planner.close()], [], version);
-            const gone = async () => !(await getAccountBytes(rpc, buffer!.address));
-            await land(rpc, signed.transactions[0]!, signed.lastValidBlockHeight, kind, gone);
-            forget(seedMemo.current);
+            await closeBuffers(client, [plan], { program: programAddress, version });
             setPhase("closed");
             onResult?.(null);
         } catch (e) {
@@ -282,7 +189,8 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     }
 
     function fail(e: unknown, back?: Phase) {
-        const message = (e as Error)?.message ?? String(e);
+        // The SDK's error says where the deposit is; its cause says why.
+        const message = ((e as Error)?.cause as Error)?.message ?? (e as Error)?.message ?? String(e);
         setError(/reject|denied|cancel/i.test(message) ? "You declined in your wallet. Nothing more was sent." : message);
         setCells((prev) => prev.map((c) => (c === "sent" ? "failed" : c)));
         // Once the buffer exists, what landed stays: offer to resend the rest.
@@ -417,24 +325,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
             </li>
         </ol>
     );
-}
-
-function recall(key: string): string | null {
-    try {
-        return localStorage.getItem(key);
-    } catch {
-        return null;
-    }
-}
-function remember(key: string, seed: string) {
-    try {
-        localStorage.setItem(key, seed);
-    } catch {}
-}
-function forget(key: string) {
-    try {
-        localStorage.removeItem(key);
-    } catch {}
 }
 
 function groupCells(cells: CellState[], max: number): CellState[] {

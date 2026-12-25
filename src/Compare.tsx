@@ -1,4 +1,4 @@
-import { LOADER_PROGRAM_SIZE, LOADER_PROGRAMDATA_HEADER, rentExemption } from "@sdk";
+import { SIGMABUFFER_DEPOSIT } from "@sdk/sigma";
 import { metrics } from "./Metrics";
 import { PixelIcon } from "./Pixel";
 import { sol } from "./solana";
@@ -8,16 +8,15 @@ import type { Variant } from "./Code";
 export function Compare({ variant }: { variant: Variant }) {
     const nano = metrics("nano");
     const sigma = metrics("sigma");
-    const deploy = rentExemption(LOADER_PROGRAM_SIZE) + rentExemption(LOADER_PROGRAMDATA_HEADER + sigma.bytes);
     const rows: [string, React.ReactNode, React.ReactNode][] = [
         ["Access", "Permissionless: any wallet makes buffers it alone can write", "Permissioned: only your key can write"],
         ["Program", "One shared program", "Your own, deployed from this page"],
         ["Buffer", "32-byte authority, then your data", "Just your data"],
         ["Your program checks", "The authority", "That your program owns it"],
-        ["Setup", "None", `One deploy, about ${sol(deploy)}, mostly a deposit`],
+        ["Setup", "None", `One deploy, about ${sol(SIGMABUFFER_DEPOSIT)}, mostly a deposit`],
         ["Program size", `${nano.bytes} bytes`, `${sigma.bytes} bytes`],
         ["Per write", nano.units, sigma.units],
-        ["Packages", <><code>@blueshift-gg/nanobuffer</code><br /><code>nanobuffer</code></>, <><code>@blueshift-gg/sigmabuffer</code><br /><code>sigmabuffer</code></>],
+        ["In code", <>the default</>, <>pass your program's address as <code>program</code></>],
     ];
     return (
         <div className="compare-wrap">
