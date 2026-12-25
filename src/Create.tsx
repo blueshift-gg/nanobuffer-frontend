@@ -9,7 +9,7 @@ import { WalletControl } from "./wallet";
 import { Buffers } from "./Buffers";
 import { Card } from "./Card";
 import { Footer } from "./Footer";
-import { PermissionSwitch } from "./Permission";
+import { PermissionExplain } from "./Permission";
 import type { Variant } from "./Code";
 
 
@@ -66,7 +66,7 @@ export function Create() {
 
     return (
         <>
-            <Header>
+            <Header variant={variant} onVariant={pick}>
                 <WalletControl cluster={cluster} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
             </Header>
 
@@ -84,7 +84,7 @@ export function Create() {
                 )}
 
                 <Card title="Program" badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
-                    <PermissionSwitch variant={variant} onChange={pick} />
+                    <PermissionExplain variant={variant} />
                     <div className="fields">
                         <label>
                             <span>Network</span>

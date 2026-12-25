@@ -1,40 +1,27 @@
-import { Header } from "./Header";
-import { useState } from "react";
+import { Header, programQuery, useVariant } from "./Header";
 import { HowItWorks } from "./How";
 import { Compare } from "./Compare";
 import { AsciiLogo } from "./Ascii";
 import { HeroCode } from "./HeroCode";
 import { Footer } from "./Footer";
-import { PermissionHeadline, PermissionSwitch } from "./Permission";
-import type { Variant } from "./Code";
+import { PermissionHeadline, PermissionExplain } from "./Permission";
 
-
-const initialVariant = (): Variant => (new URLSearchParams(location.search).get("program") === "sigmabuffer" ? "sigma" : "nano");
 
 export function App() {
-    const [variant, setVariantState] = useState<Variant>(initialVariant);
-    const setVariant = (v: Variant) => {
-        setVariantState(v);
-        const url = new URL(location.href);
-        if (v === "sigma") url.searchParams.set("program", "sigmabuffer");
-        else url.searchParams.delete("program");
-        history.replaceState(null, "", url);
-    };
+    const [variant, setVariant] = useVariant();
     return (
         <>
-            <Header>
-                <a className="btn btn-ink" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Create</a>
-            </Header>
+            <Header variant={variant} onVariant={setVariant} />
 
             <main className={`page-${variant}`}>
                 <section className="hero">
                     <AsciiLogo face={variant} />
                     <div className="hero-text">
                         <PermissionHeadline variant={variant} />
-                        <PermissionSwitch variant={variant} onChange={setVariant} />
+                        <PermissionExplain variant={variant} />
                         <div className="hero-cta">
-                            <a className="btn btn-go" href={`/create/${variant === "sigma" ? "?program=sigmabuffer" : ""}`}>Create a buffer</a>
-                            <a className="btn" href="/docs/">Read the docs</a>
+                            <a className="btn btn-go" href={`/create/${programQuery(variant)}`}>Create a buffer</a>
+                            <a className="btn" href={`/docs/${programQuery(variant)}`}>Read the docs</a>
                         </div>
                         <HeroCode />
                     </div>

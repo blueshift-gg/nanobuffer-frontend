@@ -1,4 +1,4 @@
-import { Header } from "./Header";
+import { Header, useVariant } from "./Header";
 import { useEffect, useState } from "react";
 import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
 import { highlight } from "./Code";
@@ -64,13 +64,12 @@ function useActiveSection() {
 
 export function Docs() {
     const active = useActiveSection();
+    const [variant, setVariant] = useVariant();
     const nano = metrics("nano");
     const sigma = metrics("sigma");
     return (
         <>
-            <Header current="docs">
-                <a className="btn btn-ink" href="/create/">Create</a>
-            </Header>
+            <Header variant={variant} onVariant={setVariant} current="docs" />
 
             <div className="docs">
                 <nav className="docs-nav" aria-label="On this page">
