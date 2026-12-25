@@ -12,18 +12,18 @@ yarn build        # dist/
 
 ## Deploying
 
-GitHub Actions builds and deploys the site on every push to `master` (`.github/workflows/deploy.yml`), as a Cloudflare Worker with static assets (`wrangler.jsonc`). It needs these repository secrets:
+Like blueshift-dashboard, GitHub Actions builds the site and deploys it to Cloudflare Workers on every push to `master` (`.github/workflows/deploy.yml`). It needs these repository secrets:
 
 | Secret | What |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | API token with Workers Scripts: Edit, and on `blueshift.gg` Workers Routes: Edit and DNS: Edit |
-| `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account that owns the Worker |
-| `VITE_MAINNET_RPC_URL` | mainnet RPC (see below) |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token that can deploy Workers (the dashboard's works), with Workers Routes and DNS edit on `blueshift.gg` for the custom domain |
+| `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account |
+| `VITE_MAINNET_RPC_URL` | mainnet RPC |
 | `VITE_DEVNET_RPC_URL` | devnet RPC |
 
-Without the Cloudflare secrets the workflow skips the deploy. Don't also connect the repo in Cloudflare's Workers Builds: those builds can't see the GitHub secrets, so they would deploy the site with the public RPC endpoints.
+Don't connect the repo in Cloudflare's own builds: they can't read GitHub secrets. (`wrangler.jsonc` has no build step, so such a build fails instead of deploying a site without your RPCs.)
 
-`wrangler.jsonc` routes the Worker to `nanobuffer.blueshift.gg` as a custom domain, so Cloudflare creates the DNS record and certificate on the first deploy. This needs `blueshift.gg` to be a zone on the same Cloudflare account; change the route to use another domain.
+`wrangler.jsonc` routes the Worker to `nanobuffer.blueshift.gg` as a custom domain, so Cloudflare creates the DNS record and certificate on the first deploy.
 
 ### RPC
 
