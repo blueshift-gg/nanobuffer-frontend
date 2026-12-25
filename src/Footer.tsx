@@ -1,4 +1,5 @@
 import { NANOBUFFER_PROGRAM_ADDRESS } from "@sdk";
+import { PixelIcon } from "./Pixel";
 import { CLUSTERS, explorerUrl, type Cluster } from "./solana";
 
 const REPO = "https://github.com/blueshift-gg/nanobuffer";
@@ -18,32 +19,64 @@ function BlueshiftLogo({ size = 12 }: { size?: number }) {
     );
 }
 
-/** The footer: one centred pill, the header's twin. */
+/** The standard Blueshift footer: product mark, "A Blueshift project", then link columns. */
 export function Footer({ cluster }: { cluster?: Cluster }) {
-    const links = [
-        { label: "Docs", href: "/docs/" },
-        { label: "GitHub", href: REPO },
-        { label: "npm", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
-        { label: "crates.io", href: "https://crates.io/crates/nanobuffer" },
-        { label: "Audit", href: `${REPO}/blob/master/AUDIT.md` },
-        { label: "Explorer", href: explorerUrl(cluster ?? CLUSTERS.mainnet, "address", NANOBUFFER_PROGRAM_ADDRESS) },
+    const columns = [
+        {
+            title: "Use",
+            links: [
+                { label: "Create a buffer", href: "/create/" },
+                { label: "Deploy a sigmabuffer", href: "/create/?program=sigmabuffer" },
+                { label: "Quickstart", href: "/docs/#start" },
+                { label: "Which program", href: "/docs/#choose" },
+            ],
+        },
+        {
+            title: "Build",
+            links: [
+                { label: "npm: nanobuffer", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
+                { label: "crates.io: nanobuffer", href: "https://crates.io/crates/nanobuffer" },
+            ],
+        },
+        {
+            title: "Source",
+            links: [
+                { label: "Docs", href: "/docs/" },
+                { label: "GitHub", href: REPO },
+                { label: "Audit notes", href: `${REPO}/blob/master/AUDIT.md` },
+                { label: "Program on explorer", href: explorerUrl(cluster ?? CLUSTERS.mainnet, "address", NANOBUFFER_PROGRAM_ADDRESS) },
+            ],
+        },
     ];
     return (
         <footer className="site">
-            <div className="foot-in">
-                <p className="foot-by">
-                    A{" "}
-                    <a className="foot-blueshift" href="https://blueshift.gg" target="_blank" rel="noopener">
-                        <BlueshiftLogo />
-                        Blueshift
-                    </a>{" "}
-                    project
-                </p>
-                <nav aria-label="Links">
-                    {links.map((l) => (
-                        <a key={l.label} href={l.href} {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{l.label}</a>
-                    ))}
-                </nav>
+            <div className="foot-grid">
+                <div className="foot-brand">
+                    <a className="mark" href="/" aria-label="nanobuffer home">
+                        <PixelIcon name="nano" size={18} />
+                        nanobuffer
+                    </a>
+                    <p className="foot-by">
+                        A{" "}
+                        <a className="foot-blueshift" href="https://blueshift.gg" target="_blank" rel="noopener">
+                            <BlueshiftLogo />
+                            Blueshift
+                        </a>{" "}
+                        project
+                    </p>
+                </div>
+                {columns.map((c) => (
+                    <nav key={c.title} className="foot-col" aria-label={c.title}>
+                        <h2>{c.title}</h2>
+                        <ul>
+                            {c.links.map((l) => (
+                                <li key={l.label}>
+                                    <a href={l.href} {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{l.label}</a>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                ))}
             </div>
         </footer>
     );

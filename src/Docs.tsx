@@ -64,12 +64,12 @@ function useActiveSection() {
 
 export function Docs() {
     const active = useActiveSection();
-    const [variant, setVariant] = useVariant();
+    const [variant] = useVariant();
     const nano = metrics("nano");
     const sigma = metrics("sigma");
     return (
         <>
-            <Header variant={variant} onVariant={setVariant} current="docs" />
+            <Header variant={variant} current="docs" />
 
             <div className="docs">
                 <nav className="docs-nav" aria-label="On this page">
