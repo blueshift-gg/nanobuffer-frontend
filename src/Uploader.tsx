@@ -27,8 +27,6 @@ const MODES = ["text", "file"] as const;
 const BATCH = 150;
 /** Transactions in flight at once (public RPCs rate-limit bursts). */
 const IN_FLIGHT = 8;
-/** Priority fee in micro-lamports per CU: on mainnet only, where blocks fill up. */
-const priorityFor = (cluster: Cluster) => (cluster.id === "mainnet" ? 200_000n : undefined);
 
 export interface UploaderProps {
     kind: ErrorContext & ("nanobuffer" | "sigmabuffer");
@@ -53,7 +51,6 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     const [phase, setPhase] = useState<Phase>("empty");
     const [cells, setCells] = useState<CellState[]>([]);
     const [error, setError] = useState("");
-    const priority = priorityFor(cluster);
     const [buffer, setBuffer] = useState<{ address: Address } | null>(null);
     const [missing, setMissing] = useState(0);
     const [hashes, setHashes] = useState<{ expected: string; actual: string } | null>(null);
@@ -66,9 +63,9 @@ export function Uploader({ kind, cluster, rpc, signer, programAddress, blocked, 
     // The plan for this data and wallet: its buffer address, deposit and transactions.
     const buffers = useMemo(() => {
         if (!programAddress) return null;
-        const options = { rpc, version, unitPrice: priority, concurrency: IN_FLIGHT };
+        const options = { rpc, version, concurrency: IN_FLIGHT };
         return kind === "nanobuffer" ? new NanoBuffer(options) : new SigmaBuffer(programAddress, options);
-    }, [rpc, kind, programAddress, priority, version]);
+    }, [rpc, kind, programAddress, version]);
     const [preview, setPreview] = useState<Planner | null>(null);
     useEffect(() => {
         setPreview(null);

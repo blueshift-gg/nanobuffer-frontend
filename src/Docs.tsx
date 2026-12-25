@@ -106,7 +106,7 @@ cargo add nanobuffer                         # your program`}</Code>
                             <strong>Data of any size, as input to your instruction.</strong> If the proof fits the transaction, it travels inline. If not, it is written to a buffer
                             account first, and your instruction and the buffer's close go in one transaction, so the deposit comes back.
                         </p>
-                        <Code lang="ts">{`const nano = new NanoBuffer({ rpc, unitPrice: 1_000 }); // priority fee, in micro-lamports per compute unit; omit for none
+                        <Code lang="ts">{`const nano = new NanoBuffer({ rpc });
 
 await nano
     .write(proof, (data) => [
@@ -193,7 +193,7 @@ let (_authority, proof) = nanobuffer::parse(buffer.owner, &bytes)?;`}</Code>
                     <section id="typescript">
                         <h2>In your client</h2>
                         <Code lang="ts">{`const rpc = createSolanaRpc(process.env.RPC_URL ?? "https://api.devnet.solana.com");
-const nano = new NanoBuffer({ rpc, unitPrice: 1_000 });`}</Code>
+const nano = new NanoBuffer({ rpc });`}</Code>
                         <p>
                             Every call returns an operation. <code>.send([signer])</code> carries it out and resolves once confirmed; the other method takes it apart for your own
                             transaction. The first signer is the buffer's authority and the last one pays; one signer does both.
@@ -210,7 +210,7 @@ const nano = new NanoBuffer({ rpc, unitPrice: 1_000 });`}</Code>
                             ]}
                         />
                         <p>
-                            Options: <code>rpc</code>, <code>unitPrice</code> (priority fee, in micro-lamports per compute unit), <code>version</code> (<code>1</code> by default;{" "}
+                            Options: <code>rpc</code>, <code>version</code> (<code>1</code> by default;{" "}
                             <code>0</code> for 1232-byte transactions and wallets that can't sign version 1) and <code>concurrency</code> (10).
                         </p>
                         <h3>Publishing</h3>
