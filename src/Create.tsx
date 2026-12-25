@@ -68,6 +68,13 @@ export function Create() {
     return (
         <>
             <Header variant={variant} current="create">
+                <span className="cluster">
+                    <select aria-label="Network" value={clusterId} onChange={(e) => changeCluster(e.target.value as ClusterId)}>
+                        {Object.values(CLUSTERS).map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                    </select>
+                </span>
                 <WalletControl cluster={cluster} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
             </Header>
 
@@ -83,29 +90,13 @@ export function Create() {
                 {missing && (
                     <div className="banner no" role="alert">
                         <b>nanobuffer isn't on {cluster.name} yet</b>
-                        <span>Pick another network below, or use sigmabuffer, which you deploy yourself.</span>
+                        <span>Pick another network above, or use sigmabuffer, which you deploy yourself.</span>
                     </div>
                 )}
 
                 <Card title="Program" badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
                     <PermissionSwitch variant={variant} onChange={pick} />
                     <PermissionExplain variant={variant} />
-                    <div className="fields">
-                        <label>
-                            <span>Network</span>
-                            <span className="cluster">
-                                <select value={clusterId} onChange={(e) => changeCluster(e.target.value as ClusterId)}>
-                                    {Object.values(CLUSTERS).map((c) => (
-                                        <option key={c.id} value={c.id}>{c.name}</option>
-                                    ))}
-                                </select>
-                            </span>
-                        </label>
-                        <label>
-                            <span>Wallet</span>
-                            <input className="field mono" readOnly disabled value={signer?.address ?? ""} placeholder="Not connected" />
-                        </label>
-                    </div>
                 </Card>
 
                 {nano ? (

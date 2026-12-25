@@ -670,3 +670,43 @@ body { overflow-x: clip; }
     .doc-table td:first-child { white-space: normal; }
     .docs-body :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }
 }
+
+.bar-right > .cluster { align-self: center; }
+.bar .cluster select { min-height: 2.5rem; }
+@media (max-width: 760px) { .bar-right:has(.wallet) .bar-link { display: none; } }
+@media (max-width: 760px) {
+    .bar:has(.wallet) .mark { font-size: 0; gap: 0; }
+    .bar:has(.wallet) .bar-right { gap: 0.5rem; min-width: 0; }
+    .bar .cluster select { padding-left: 0.7rem; font-size: 0.9375rem; }
+    .bar .btn { padding: 0 0.8rem; font-size: 0.9375rem; }
+}
+
+/* ---------------------------------------------------------------- create, quieter */
+.create-head { margin-top: 3rem; padding-bottom: 1.75rem; gap: 0.4rem; }
+.create-head h1 { font-size: 2rem; letter-spacing: -0.02em; }
+.create-head .lede { font-size: 1rem; font-weight: 400; }
+.create .card-head { align-items: center; padding: 1.25rem 1.5rem 0.9rem; }
+.create .card-head h2 { font-size: 1rem; }
+.create .card-head p { font-size: 0.875rem; }
+.create-main .card-head h2::before { color: var(--muted); font-size: 0.75rem; }
+.create .badge, .create .card.ok .badge, .create .card.busy .badge, .create .card.no .badge { padding: 0; border: 0; border-radius: 0; color: var(--muted); font: 0.75rem var(--mono); }
+.create .card.no .badge { color: var(--danger); }
+.create .card .perm-explain { font-size: 0.9375rem; line-height: 1.55; max-width: 34rem; }
+.create .seg button { min-height: 2.25rem; font-size: 0.875rem; }
+.create textarea.field { font-size: 0.9375rem; }
+.create .hint.small { font-size: 0.8125rem; }
+.create .btn { min-height: 2.5rem; font-size: 0.9375rem; }
+.create .btn-go { min-height: 2.75rem; font-size: 0.9375rem; }
+.create-side::before { display: none; }
+.create-side { border-radius: var(--radius); }
+.create-side .tile { padding: 0.55rem 0; }
+.create-side .tile.total b { color: var(--text); font-size: 0.9375rem; }
+.create-side .card + .card .card-head:not(:has(p)) { display: none; }
+.create-side .card + .card .card-head:not(:has(p)) + .card-body { padding-top: 1.25rem; }
+.create-side .address, .create .address { border-color: var(--line-strong); }
+.create-side .address code, .create .address code { color: var(--text); }
+.create-side .address .btn, .create .address .btn { min-height: 2rem; padding: 0 0.7rem; font-size: 0.8125rem; }
+.create .perm-switch { border-color: var(--line); }
+.create .card-head { align-items: flex-start; }
+.create .badge { margin-top: 0.2rem; }
+.bar .btn, .bar .cluster select { min-height: 2.25rem; font-size: 0.875rem; }
