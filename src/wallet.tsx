@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createSolanaRpc, generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, lamports, type Signature, type Transaction } from "@solana/kit";
 import { useSignTransactions } from "@solana/react";
 import { useConnect, useDisconnect, useWallets, type UiWallet, type UiWalletAccount } from "@wallet-standard/react";
 import { getWalletAccountFeature } from "@wallet-standard/ui-features";
 import type { SolanaSignTransactionFeature } from "@solana/wallet-standard-features";
-import { confirmAll, keypairBatchSigner, sol, type BatchSigner, type Cluster, type Rpc } from "./solana";
+import { CLUSTERS, confirmAll, keypairBatchSigner, sol, type BatchSigner, type Cluster, type ClusterId, type Rpc } from "./solana";
 
 const SIGN_TRANSACTION = "solana:signTransaction";
+const NETWORKS = Object.values(CLUSTERS);
 
 /** Turns a connected wallet account into a BatchSigner (one approval per batch). */
 function WalletBridge({ account, chain, onSigner }: { account: UiWalletAccount; chain: `solana:${string}`; onSigner: (s: BatchSigner) => void }) {
@@ -65,14 +67,17 @@ function WalletOption({ wallet, onConnected }: { wallet: UiWallet; onConnected: 
 function Disconnect({ wallet, onDone }: { wallet: UiWallet; onDone: () => void }) {
     const [, disconnect] = useDisconnect(wallet);
     return (
-        <button type="button" className="link" onClick={async () => { await disconnect().catch(() => {}); onDone(); }}>
+        <button type="button" className="btn" onClick={async () => { await disconnect().catch(() => {}); onDone(); }}>
             Disconnect
         </button>
     );
 }
 
-export function WalletControl({ cluster, rpc, signer, onSigner, open, onOpenChange }: {
+export function WalletControl({ cluster, onCluster, notice, rpc, signer, onSigner, open, onOpenChange }: {
     cluster: Cluster;
+    onCluster: (id: ClusterId) => void;
+    /** Something wrong with the chosen network, said where the network is chosen. */
+    notice?: string;
     rpc: Rpc;
     signer: BatchSigner | null;
     onSigner: (s: BatchSigner | null) => void;
@@ -144,44 +149,75 @@ export function WalletControl({ cluster, rpc, signer, onSigner, open, onOpenChan
         <div className="wallet">
             {account && chainOk && <WalletBridge account={account} chain={cluster.chain} onSigner={onSigner} />}
             {signer ? (
-                <div className="wallet-on">
-                    <span className="wallet-who">
-                        <b>{signer.label === "Throwaway wallet" ? "Test wallet" : signer.label}</b> {short(signer.address)}
-                        {balance !== null && <span className="wallet-bal">{sol(balance)}</span>}
-                    </span>
-                    {owner ? <Disconnect wallet={owner} onDone={() => { setAccount(null); onSigner(null); }} /> : (
-                        <button type="button" className="link" onClick={() => onSigner(null)}>Forget</button>
-                    )}
-                </div>
+                <button type="button" className="wallet-chip" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${signer.label === "Throwaway wallet" ? "Test wallet" : signer.label} on ${cluster.name}`}>
+                    <i className={chainOk && !notice ? "" : "bad"} aria-hidden="true" />
+                    <span>{cluster.name}</span>
+                    <b>{short(signer.address)}</b>
+                    {balance !== null && <span className="wallet-bal">{sol(balance)}</span>}
+                </button>
             ) : (
                 <button type="button" className="btn btn-ink" onClick={() => setOpen(true)} aria-haspopup="dialog">Connect wallet</button>
             )}
-            {account && !chainOk && <p className="error small">{account.label ?? "This wallet"} doesn't support {cluster.name}. Switch the wallet's network or pick another cluster.</p>}
-            {note && <p className="toast" role="status" onClick={() => setNote("")}>{note}</p>}
-            {open && (
+            {note && createPortal(<p className="toast" role="status" onClick={() => setNote("")}>{note}</p>, document.body)}
+            {open && createPortal(
                 <div className="scrim" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
                     <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="wallet-title" ref={dialog}>
-                        <h2 id="wallet-title">Connect a wallet</h2>
-                        {usable.length ? (
-                            <ul className="wallet-list">
-                                {usable.map((w) => (
-                                    <WalletOption key={w.name} wallet={w} onConnected={(a) => { setAccount(a); setOpen(false); }} />
+                        <header className="dialog-head">
+                            <h2 id="wallet-title">{signer ? "Wallet" : "Connect a wallet"}</h2>
+                            <button type="button" className="dialog-x" onClick={() => setOpen(false)} aria-label="Close">×</button>
+                        </header>
+
+                        <div className="dialog-row">
+                            <span className="dialog-label">Network</span>
+                            <div className="seg" role="radiogroup" aria-label="Network" style={{ "--seg-index": NETWORKS.indexOf(cluster), "--seg-count": NETWORKS.length } as React.CSSProperties}>
+                                <span className="seg-thumb" aria-hidden="true" />
+                                {NETWORKS.map((c) => (
+                                    <button key={c.id} type="button" role="radio" aria-checked={c.id === cluster.id} className={c.id === cluster.id ? "on" : ""} onClick={() => onCluster(c.id)}>{c.name}</button>
                                 ))}
-                            </ul>
+                            </div>
+                            {notice && <p className="dialog-notice" role="alert">{notice}</p>}
+                        </div>
+
+                        {signer ? (
+                            <>
+                                <div className="dialog-row">
+                                    <span className="dialog-label">{signer.label === "Throwaway wallet" ? "Test wallet" : signer.label}</span>
+                                    <div className="wallet-card">
+                                        <code>{signer.address}</code>
+                                        <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(signer.address)}>Copy</button>
+                                    </div>
+                                    {balance !== null && <p className="wallet-line">{sol(balance)} on {cluster.name}</p>}
+                                    {account && !chainOk && <p className="error small">{account.label ?? "This wallet"} doesn't support {cluster.name}. Switch the wallet's network or pick another one here.</p>}
+                                </div>
+                                {owner ? <Disconnect wallet={owner} onDone={() => { setAccount(null); onSigner(null); setOpen(false); }} /> : (
+                                    <button type="button" className="btn" onClick={() => { onSigner(null); setOpen(false); }}>Forget this test wallet</button>
+                                )}
+                            </>
                         ) : (
-                            <p>No Solana wallet found in this browser. Install one (Phantom, Solflare, Backpack), then reload.</p>
-                        )}
-                        {cluster.id !== "mainnet" && (
-                            <div className="burner">
-                                <p>Just trying it out? Use a test wallet with free {cluster.name.toLowerCase()} SOL. It's gone when you close the tab.</p>
-                                <button type="button" className="btn" onClick={useBurner} disabled={burnerBusy}>
-                                    {burnerBusy ? "Getting free SOL…" : "Use a test wallet"}
-                                </button>
+                            <div className="dialog-row">
+                                <span className="dialog-label">Wallet</span>
+                                <ul className="wallet-list">
+                                    {usable.map((w) => (
+                                        <WalletOption key={w.name} wallet={w} onConnected={(a) => { setAccount(a); setOpen(false); }} />
+                                    ))}
+                                    {cluster.id !== "mainnet" && (
+                                        <li>
+                                            <button type="button" className="wallet-option" onClick={useBurner} disabled={burnerBusy}>
+                                                <span className="wallet-test" aria-hidden="true">T</span>
+                                                <span>
+                                                    {burnerBusy ? "Getting free SOL…" : "Use a test wallet"}
+                                                    <small>Free {cluster.name.toLowerCase()} SOL. Gone when you close the tab.</small>
+                                                </span>
+                                            </button>
+                                        </li>
+                                    )}
+                                </ul>
+                                {!usable.length && <p className="wallet-line">No Solana wallet found in this browser. Install Phantom, Solflare or Backpack, then reload.</p>}
                             </div>
                         )}
-                        <button type="button" className="link close" onClick={() => setOpen(false)}>Cancel</button>
                     </div>
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );

@@ -68,14 +68,7 @@ export function Create() {
     return (
         <>
             <Header variant={variant} current="create">
-                <span className="cluster">
-                    <select aria-label="Network" value={clusterId} onChange={(e) => changeCluster(e.target.value as ClusterId)}>
-                        {Object.values(CLUSTERS).map((c) => (
-                            <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                    </select>
-                </span>
-                <WalletControl cluster={cluster} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
+                <WalletControl cluster={cluster} onCluster={changeCluster} notice={missing ? `nanobuffer isn't on ${cluster.name} yet. Pick another network, or use sigmabuffer, which you deploy yourself.` : undefined} rpc={rpc} signer={signer} onSigner={onSigner} open={picking} onOpenChange={setPicking} />
             </Header>
 
             <main className={`create page-${variant}`}>
@@ -86,13 +79,6 @@ export function Create() {
 
                 <div className="create-grid">
                 <div className="create-main">
-
-                {missing && (
-                    <div className="banner no" role="alert">
-                        <b>nanobuffer isn't on {cluster.name} yet</b>
-                        <span>Pick another network above, or use sigmabuffer, which you deploy yourself.</span>
-                    </div>
-                )}
 
                 <Card title="Program" badge={nano ? "nanobuffer" : "sigmabuffer"} state="ok">
                     <PermissionSwitch variant={variant} onChange={pick} />
@@ -107,7 +93,7 @@ export function Create() {
                         signer={signer}
                         programAddress={NANOBUFFER_PROGRAM_ADDRESS}
                         side={side}
-                        blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network above.` : undefined}
+                        blocked={nanoLive === false ? `nanobuffer isn't on ${cluster.name} yet. Pick another network from the wallet button.` : undefined}
                         onConnect={connect}
                         onResult={onResult}
                     />
