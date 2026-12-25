@@ -23,14 +23,28 @@ export type ClusterId = "mainnet" | "devnet" | "localnet";
 export interface Cluster {
     id: ClusterId;
     name: string;
+    /** HTTP RPC for reads and sends. */
     url: string;
+    /** Where test-wallet airdrops go: the public endpoint that actually runs the faucet. */
+    faucet?: string;
     chain: `solana:${string}`;
 }
 
+// RPC endpoints are set at build time (Cloudflare: Settings → Build → Variables).
+// They end up in the public JavaScript, so use URLs that are safe to expose
+// (keys locked to this site's domain, or a proxy). Unset, the public endpoints are used.
+const env = (v: string | undefined, fallback: string) => (v && v.trim()) || fallback;
+
 export const CLUSTERS: Record<ClusterId, Cluster> = {
-    mainnet: { id: "mainnet", name: "Mainnet", url: "https://api.mainnet-beta.solana.com", chain: "solana:mainnet" },
-    devnet: { id: "devnet", name: "Devnet", url: "https://api.devnet.solana.com", chain: "solana:devnet" },
-    localnet: { id: "localnet", name: "Localnet", url: "http://127.0.0.1:8899", chain: "solana:localnet" },
+    mainnet: { id: "mainnet", name: "Mainnet", url: env(import.meta.env.VITE_MAINNET_RPC_URL, "https://api.mainnet-beta.solana.com"), chain: "solana:mainnet" },
+    devnet: {
+        id: "devnet",
+        name: "Devnet",
+        url: env(import.meta.env.VITE_DEVNET_RPC_URL, "https://api.devnet.solana.com"),
+        faucet: "https://api.devnet.solana.com",
+        chain: "solana:devnet",
+    },
+    localnet: { id: "localnet", name: "Localnet", url: "http://127.0.0.1:8899", faucet: "http://127.0.0.1:8899", chain: "solana:localnet" },
 };
 
 export type Rpc = ReturnType<typeof createSolanaRpc>;

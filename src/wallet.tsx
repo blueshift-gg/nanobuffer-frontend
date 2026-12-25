@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, lamports, type Signature, type Transaction } from "@solana/kit";
+import { createSolanaRpc, generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, lamports, type Signature, type Transaction } from "@solana/kit";
 import { useSignTransactions } from "@solana/react";
 import { useConnect, useDisconnect, useWallets, type UiWallet, type UiWalletAccount } from "@wallet-standard/react";
 import { getWalletAccountFeature } from "@wallet-standard/ui-features";
@@ -115,7 +115,8 @@ export function WalletControl({ cluster, rpc, signer, onSigner, open, onOpenChan
             const kp = await generateKeyPairSigner();
             const amount = cluster.id === "localnet" ? 10_000_000_000n : 1_000_000_000n;
             const { value: blockhash } = await rpc.getLatestBlockhash().send();
-            const faucet = rpc as unknown as Rpc & { requestAirdrop: (a: string, l: ReturnType<typeof lamports>) => { send(): Promise<string> } };
+            // Airdrops go to the public faucet endpoint: many RPC providers don't serve them.
+            const faucet = createSolanaRpc(cluster.faucet ?? cluster.url) as unknown as Rpc & { requestAirdrop: (a: string, l: ReturnType<typeof lamports>) => { send(): Promise<string> } };
             const sig = await faucet.requestAirdrop(kp.address, lamports(amount)).send();
             await confirmAll(rpc, [sig as Signature], blockhash.lastValidBlockHeight, "deploy");
             setAccount(null);
