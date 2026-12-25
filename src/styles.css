@@ -697,10 +697,7 @@ body { overflow-x: clip; }
 .create .hint.small { font-size: 0.8125rem; }
 .create .btn { min-height: 2.5rem; font-size: 0.9375rem; }
 .create .btn-go { min-height: 2.75rem; font-size: 0.9375rem; }
-.create-side::before { display: none; }
-.create-side { border-radius: var(--radius); }
 .create-side .tile { padding: 0.55rem 0; }
-.create-side .tile.total b { color: var(--text); font-size: 0.9375rem; }
 .create-side .card + .card .card-head:not(:has(p)) { display: none; }
 .create-side .card + .card .card-head:not(:has(p)) + .card-body { padding-top: 1.25rem; }
 .create-side .address, .create .address { border-color: var(--line-strong); }
