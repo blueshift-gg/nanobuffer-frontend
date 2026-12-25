@@ -779,7 +779,8 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
 .deck-sigma { --own: var(--magenta); }
 .deck-tag { display: flex; align-items: center; gap: 0.6em; margin: 0; white-space: nowrap; font: 500 0.75rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--own); animation: tag-in 520ms 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes tag-in { from { opacity: 0; transform: translateY(5px); } }
-.deck-tag b { font-weight: 500; opacity: 0.55; }
+.deck-ask { font: 400 0.875rem/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); transition: color 220ms; }
+.deck-switch.hot .deck-ask { color: var(--text); }
 .deck-tag i { font-style: normal; color: var(--muted); }
 .tag-front { position: absolute; left: calc(1.1rem - var(--room)); top: calc(1.1rem - var(--room)); transition: opacity 300ms; }
 .stage:has(.deck-switch.hot) .tag-front { opacity: 0.3; }
@@ -788,7 +789,6 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
 .deck-switch .deck-tag { color: var(--text); transition: color 220ms; }
 .deck-go { display: inline-flex; gap: 0.5em; margin-left: 0.5em; padding: 0.55em 0.85em; border: 1px solid color-mix(in srgb, var(--own) 45%, var(--line)); border-radius: 999px; color: var(--own); transition: color 220ms, border-color 220ms, background 220ms, transform 180ms; }
 .deck-go > span { transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.deck-switch.hot .deck-tag { color: var(--own); }
 .deck-switch.hot .deck-go { color: #000; background: var(--own); border-color: var(--own); }
 .deck-switch.hot .deck-go > span { transform: translateX(3px); }
 .deck-switch:active .deck-go { transform: scale(0.96); }
@@ -797,7 +797,10 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
     .deck-tag i { display: none; }
     .deck-tag { font-size: 0.6875rem; }
     .tag-front { left: 0; top: 0; }
-    .deck-switch { padding: 0; }
+    .stage { margin-bottom: 3.25rem; }
+    .deck-switch { padding: 0; left: 0; bottom: -3.25rem; }
+    .deck-switch .deck-tag { flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+    .deck-go { margin-left: 0; }
 }
 
 /* The header mark follows the chosen program. */
