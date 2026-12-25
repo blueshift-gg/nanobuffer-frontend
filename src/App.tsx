@@ -12,7 +12,7 @@ const TEXT = {
     sigma: "Your own copy of the program, with your key compiled in. Only you can write to its buffers.",
 };
 
-const INFO = { nano: ["01", "any signer"], sigma: ["02", "single signer"] } as const;
+const INFO = { nano: ["any signer", "permissionless"], sigma: ["single signer", "permissioned"] } as const;
 
 /** The landing page: one claim, one sentence, three numbers, two buttons, and the logo. */
 export function App() {
@@ -49,15 +49,15 @@ export function App() {
                 <div className="stage">
                     <AsciiStage front={variant} preview={armed && hot} />
                     <p className={`deck-tag tag-front deck-${variant}`} key={variant} aria-hidden="true">
-                        <b>{INFO[variant][0]}</b> {variant}buffer <i>{INFO[variant][1]}</i>
+                        {variant}buffer <i>{INFO[variant][0]}</i>
                     </p>
                     <button type="button" className={`deck-switch deck-${other}${armed && hot ? " hot" : ""}`}
-                        aria-label={`Switch to ${other}buffer: ${INFO[other][1]}`}
+                        aria-label={`Looking for ${INFO[other][1]} buffers? Try ${other}buffer`}
                         onPointerEnter={() => setHot(true)} onPointerLeave={() => { setHot(false); setArmed(true); }}
                         onFocus={(e) => setHot(e.target.matches(":focus-visible"))} onBlur={() => { setHot(false); setArmed(true); }}
                         onClick={() => { setVariant(other); setArmed(false); }}>
                         <span className="deck-tag" key={other} aria-hidden="true">
-                            <b>{INFO[other][0]}</b> {other}buffer <i>{INFO[other][1]}</i><span className="deck-go">Switch <span>→</span></span>
+                            <span className="deck-ask">Looking for {INFO[other][1]} buffers?</span><span className="deck-go">Try {other}buffer <span>→</span></span>
                         </span>
                     </button>
                 </div>
