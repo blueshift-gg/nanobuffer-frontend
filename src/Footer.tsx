@@ -35,8 +35,10 @@ export function Footer({ cluster }: { cluster?: Cluster }) {
             title: "Developers",
             links: [
                 { label: "GitHub", href: REPO },
-                { label: "npm", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
-                { label: "crates.io", href: "https://crates.io/crates/nanobuffer" },
+                { label: "npm: nanobuffer", href: "https://www.npmjs.com/package/@blueshift-gg/nanobuffer" },
+                { label: "npm: sigmabuffer", href: "https://www.npmjs.com/package/@blueshift-gg/sigmabuffer" },
+                { label: "crates.io: nanobuffer", href: "https://crates.io/crates/nanobuffer" },
+                { label: "crates.io: sigmabuffer", href: "https://crates.io/crates/sigmabuffer" },
             ],
         },
         {

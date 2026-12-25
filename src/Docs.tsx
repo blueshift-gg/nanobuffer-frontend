@@ -245,6 +245,10 @@ const again = new SigmaBuffer(sigma.program, { rpc });`}</Code>
                             <code>authority</code> is the only key that can ever write or close its buffers. The deployer pays the deposit and keeps the upgrade authority unless
                             you pass <code>upgradeAuthority</code> or <code>immutable: true</code>.
                         </p>
+                        <p>
+                            A <code>SigmaBuffer</code> client has the same calls as <code>NanoBuffer</code>: <code>write</code>, <code>close</code>, <code>read</code> and{" "}
+                            <code>list</code>, but no <code>assign</code>, since only the compiled-in key can ever write.
+                        </p>
                     </section>
 
                     <section id="nanobuffer">
