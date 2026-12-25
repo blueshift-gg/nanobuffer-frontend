@@ -809,3 +809,8 @@ footer.site { padding: 4rem 0 2rem; font-size: 0.875rem; }
 .stage { --room: clamp(0rem, 2.2vw, 2rem); background: none; }
 .stage::before { inset: calc(-1 * var(--room)); }
 .stage::after { content: ""; position: absolute; inset: calc(-1 * var(--room)); pointer-events: none; z-index: -1; background: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px) 0 0 / 18px 18px; }
+
+/* Docs: the program switch above the title, and the pointer to the other program's docs. */
+.docs-body > .perm { margin-bottom: 2.25rem; }
+.doc-other { margin: 0.75rem 0 0; color: var(--muted); }
+button.link { font: inherit; }

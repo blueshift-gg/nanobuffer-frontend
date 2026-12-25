@@ -138,7 +138,7 @@ export function SigmaPanel({ cluster, rpc, signer, side, onConnect, onProgram, o
                         {foundWriter && !canWrite && (
                             <p className="note">
                                 Only <code>{short(foundWriter)}</code> can write to it, so writes come from code that holds that key, not from this wallet. See{" "}
-                                <a className="link" href="/docs/#sigmabuffer">the docs</a>.
+                                <a className="link" href="/docs/?program=sigmabuffer#typescript">the docs</a>.
                             </p>
                         )}
                         <p className="row small">
